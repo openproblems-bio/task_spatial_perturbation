@@ -1,5 +1,5 @@
 type: file
-example: "resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/test.anndata.zarr"
+example: "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/test.anndata.zarr"
 label: "Counterfactual Context-Transfer Queries"
 summary: Stacked (source_cell, anchor_draw) query instances with target anchor coordinates and zero target expression.
 description: |

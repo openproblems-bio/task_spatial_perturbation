@@ -15,8 +15,8 @@ from torch.nn import functional as F
 
 ## VIASH START
 par = {
-    "input_train": "resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/train.anndata.zarr",
-    "input_test": "resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/test.anndata.zarr",
+    "input_train": "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/train.anndata.zarr",
+    "input_test": "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/test.anndata.zarr",
     "output": "prediction.anndata.zarr",
     "epochs": 500,
     "kappa": 0.1,

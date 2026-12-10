@@ -17,7 +17,7 @@ fi
 echo "Running Spatial Context Transfer benchmark on test data"
 echo "  Make sure to run 'scripts/project/build_all_docker_containers.sh' first!"
 
-TEST_QUERY_DIR="resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex"
+TEST_QUERY_DIR="resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex"
 RUN_ID="testrun_$(date +%Y-%m-%d_%H-%M-%S)"
 publish_dir="temp/results/${RUN_ID}"
 

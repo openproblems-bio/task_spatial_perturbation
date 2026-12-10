@@ -1,5 +1,5 @@
 type: file
-example: "resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr"
+example: "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr"
 label: "Ground-Truth Solution and Spatial Tile Splits"
 summary: Held-out target cells, clean source cells, frozen PCA-50, and 400 um spatial tile splits for evaluation.
 description: |

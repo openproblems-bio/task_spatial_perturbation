@@ -1,4 +1,4 @@
-# Spatial Context Transfer (`task_spatial_context_transfer`)
+# Spatial Context Transfer (`task_spatial_perturbation`)
 
 OpenProblems v2 benchmark task implementing **Task 1 (Cell-Type–Context Generalization)** of the **SCOPE** (*Spatial Counterfactual Outcome Prediction and Evaluation*) benchmark.
 
@@ -86,9 +86,9 @@ nextflow run . \
   -c common/nextflow_helpers/labels_ci.config \
   -c scripts/run_benchmark/workstation_podman_gpu.config \
   --id whole_brain_atlas_test__astrocyte__Thalamus__Isocortex \
-  --input_train resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/train.anndata.zarr \
-  --input_test resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/test.anndata.zarr \
-  --input_solution resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr \
+  --input_train resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/train.anndata.zarr \
+  --input_test resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/test.anndata.zarr \
+  --input_solution resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr \
   --output_state state.yaml \
   --publish_dir temp/results/workstation_test
 ```

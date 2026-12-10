@@ -1,8 +1,8 @@
-# task_spatial_context_transfer 0.1.0
+# task_spatial_perturbation 0.1.0
 
 ## INITIAL IMPLEMENTATION
 
-* Defined `task_spatial_context_transfer` (Cell-Type-Context Generalization; SCOPE Task 1) on OpenProblems v2.
+* Defined `task_spatial_perturbation` (Cell-Type-Context Generalization; SCOPE Task 1) on OpenProblems v2.
 * Added API specifications (`file_common_dataset`, `file_train`, `file_test`, `file_solution`, `file_prediction`, `file_score`, `comp_data_processor`, `comp_control_method`, `comp_method`, `comp_metric`).
 * Added `data_processors/process_dataset` and `workflows/process_datasets` fanning out study-level spatial atlases across 37 real queries (`whole_brain_atlas`, `ovarian_cancer_xenium`, `colorectal_cancer_atlas`, and `spac_seq` `v2b_dens_p25` CRISPR bystander PoC at `0.6` reliability) under the `refill` holdout rule (`N_DRAWS = 3`).
 * Added `control_methods/{technical_duplicate,no_change}` (with explicit `TODO(lower-bound-control)` on `no_change`).

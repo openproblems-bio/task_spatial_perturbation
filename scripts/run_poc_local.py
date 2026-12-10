@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run `process_dataset`, controls, CPU baselines, and metrics natively without Docker.
 
-Also generates `resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/`
+Also generates `resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/`
 so Viash component tests (`viash ns test`) have valid `train`, `test`, `solution`, and `prediction` Zarr stores.
 """
 
@@ -23,7 +23,7 @@ import pandas as pd  # noqa: E402
 REPO = Path(__file__).resolve().parents[1]
 COMMON_ZARR = REPO / "resources_test" / "common" / "whole_brain_atlas_test" / "dataset.anndata.zarr"
 QUERY_ID = "astrocyte__Thalamus__Isocortex"
-TASK_TEST_DIR = REPO / "resources_test" / "task_spatial_context_transfer" / f"whole_brain_atlas_test__{QUERY_ID}"
+TASK_TEST_DIR = REPO / "resources_test" / "task_spatial_perturbation" / f"whole_brain_atlas_test__{QUERY_ID}"
 OUT_DIR = REPO / "temp" / "poc_smoke"
 
 CONTROLS = ("technical_duplicate", "no_change")

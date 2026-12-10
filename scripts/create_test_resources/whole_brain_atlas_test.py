@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Create and upload CI test resources for `task_spatial_context_transfer` to LaminDB.
+"""Create and upload CI test resources for `task_spatial_perturbation` to LaminDB.
 
 Generates `train.anndata.zarr`, `test.anndata.zarr`, `solution.anndata.zarr`,
 `prediction.anndata.zarr`, and `score.json` for query
 `whole_brain_atlas_test__astrocyte__Thalamus__Isocortex` from the LaminDB Common Dataset
 artifact `JXXl6AKBD6hBfyaS0000`, and saves them as one LaminDB Collection under
-`resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex`
+`resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex`
 in `openproblems-bio/openproblems-staging`.
 
 Run from the root of the repository:

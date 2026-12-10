@@ -1,5 +1,5 @@
 type: file
-example: "resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/train.anndata.zarr"
+example: "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/train.anndata.zarr"
 label: "Training Tissue Data"
 summary: Leakage-free training tissue with all held-out target, buffered, and unannotated focal cells removed.
 description: |

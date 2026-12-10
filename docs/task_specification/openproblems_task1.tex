@@ -42,7 +42,7 @@
 \usepackage[nameinlink,noabbrev]{cleveref}
 
 \hypersetup{
-  pdftitle={Spatial Context Transfer (task_spatial_context_transfer) - OpenProblems v2 Specification},
+  pdftitle={Spatial Context Transfer (task_spatial_perturbation) - OpenProblems v2 Specification},
 }
 
 \crefname{section}{Section}{Sections}
@@ -56,7 +56,7 @@
 \crefname{table}{Table}{Tables}
 \Crefname{table}{Table}{Tables}
 
-\title{Spatial Context Transfer (\texttt{task\_spatial\_context\_transfer}):\\OpenProblems v2 Benchmark Specification}
+\title{Spatial Context Transfer (\texttt{task\_spatial\_perturbation}):\\OpenProblems v2 Benchmark Specification}
 \author{}
 \date{}
 
@@ -67,7 +67,7 @@
 \section{Overview}
 \label{sec:overview}
 
-This document specifies the exact subset of the SCOPE benchmark implemented as the OpenProblems v2 task \texttt{task\_spatial\_context\_transfer}. It covers Task~1 (\emph{Cell-Type--Context Generalization}) evaluated on three single-cell-resolved observational spatial transcriptomics atlases (22 unflagged in-subject queries) plus an in-vivo CRISPR bystander-neighborhood proof-of-concept dataset (\texttt{spac\_seq}, 15 queries; 37 real queries total, alongside a 2-query continuous-integration test subset) under the \emph{refill} neighborhood rule, bracketed by two control methods, ten benchmark methods (four CPU context-shift baselines, two GPU tabular foundation context-shift baselines, and four GPU spatial deep learning models), and three population-level evaluation metrics. Features of the broader SCOPE study that are not part of this OpenProblems task—namely Task~2 (direct cell-autonomous perturbation response prediction), held-out-subject splits, mock source-split queries, alternative neighborhood rules (\emph{drop} and \emph{replace}), excluded high-cost models, and supplementary metrics—are omitted here.
+This document specifies the exact subset of the SCOPE benchmark implemented as the OpenProblems v2 task \texttt{task\_spatial\_perturbation}. It covers Task~1 (\emph{Cell-Type--Context Generalization}) evaluated on three single-cell-resolved observational spatial transcriptomics atlases (22 unflagged in-subject queries) plus an in-vivo CRISPR bystander-neighborhood proof-of-concept dataset (\texttt{spac\_seq}, 15 queries; 37 real queries total, alongside a 2-query continuous-integration test subset) under the \emph{refill} neighborhood rule, bracketed by two control methods, ten benchmark methods (four CPU context-shift baselines, two GPU tabular foundation context-shift baselines, and four GPU spatial deep learning models), and three population-level evaluation metrics. Features of the broader SCOPE study that are not part of this OpenProblems task—namely Task~2 (direct cell-autonomous perturbation response prediction), held-out-subject splits, mock source-split queries, alternative neighborhood rules (\emph{drop} and \emph{replace}), excluded high-cost models, and supplementary metrics—are omitted here.
 
 \section{Setting \& Notation}
 \label{sec:notation}
@@ -76,7 +76,7 @@ This document specifies the exact subset of the SCOPE benchmark implemented as t
   \centering
   \small
   \renewcommand{\arraystretch}{1.08}
-  \caption{Notation used throughout \texttt{task\_spatial\_context\_transfer}.}
+  \caption{Notation used throughout \texttt{task\_spatial\_perturbation}.}
   \label{tab:notation}
   \begin{tabularx}{\textwidth}{@{}>{$}l<{$}X@{}}
     \toprule
@@ -156,7 +156,7 @@ We instantiate the task across three observational tissue atlases (22 queries) a
   \footnotesize
   \setlength{\tabcolsep}{4pt}
   \renewcommand{\arraystretch}{1.15}
-  \caption{Datasets and queries included in \texttt{task\_spatial\_context\_transfer} (37 full-benchmark queries plus 2 CI test queries).}
+  \caption{Datasets and queries included in \texttt{task\_spatial\_perturbation} (37 full-benchmark queries plus 2 CI test queries).}
   \label{tab:openproblems-queries}
   \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.9cm}
       >{\raggedright\arraybackslash}X
@@ -254,7 +254,7 @@ The workflow \texttt{workflows/process\_datasets} reads each study's sharded Com
   \footnotesize
   \setlength{\tabcolsep}{4pt}
   \renewcommand{\arraystretch}{1.15}
-  \caption{AnnData Zarr v3 file contracts in \texttt{task\_spatial\_context\_transfer}.}
+  \caption{AnnData Zarr v3 file contracts in \texttt{task\_spatial\_perturbation}.}
   \label{tab:zarr-contracts}
   \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}
       >{\raggedright\arraybackslash}p{2.6cm}
@@ -409,7 +409,7 @@ Across all four datasets, disconnected debris patches are removed per section pr
 \section{Data and Code Availability}
 \label{sec:availability}
 
-Upstream data sources match the public releases of the mouse whole-brain MERFISH atlas (\href{https://cellxgene.cziscience.com/collections/0cca8620-8dee-45d0-aef5-23f032a5cf09}{CELLxGENE collection 0cca8620})~\cite{zhangMolecularlyDefinedSpatially2023}, the 10x Genomics Xenium Prime 5K FFPE human ovarian cancer release (\href{https://www.10xgenomics.com/datasets/xenium-prime-ffpe-human-ovarian-cancer}{10x Genomics}, CC BY 4.0)~\cite{DisCell}, the human colorectal cancer CosMx atlas (\url{https://doi.org/10.5281/zenodo.15574384})~\cite{crowellTracingColorectalMalignancy2025}, and the SPAC-seq mouse lung-metastasis Visium HD CRISPR screen portal (\url{https://spac.pku-genomics.org/#/download}, including corrected post-issue-\#4 coordinate files)~\cite{zhangUncoveringSpatiallyResolved2026}. Preprocessed sharded AnnData Zarr v3 Common Datasets are hosted on LaminDB in \texttt{openproblems-bio/openproblems-staging} under \texttt{hackathon/spatial\_perturbation/} (\Cref{tab:lamin-artifacts}), and all Viash components, API schemas, Nextflow workflows, and conversion scripts are implemented in the \texttt{task\_spatial\_context\_transfer} repository.
+Upstream data sources match the public releases of the mouse whole-brain MERFISH atlas (\href{https://cellxgene.cziscience.com/collections/0cca8620-8dee-45d0-aef5-23f032a5cf09}{CELLxGENE collection 0cca8620})~\cite{zhangMolecularlyDefinedSpatially2023}, the 10x Genomics Xenium Prime 5K FFPE human ovarian cancer release (\href{https://www.10xgenomics.com/datasets/xenium-prime-ffpe-human-ovarian-cancer}{10x Genomics}, CC BY 4.0)~\cite{DisCell}, the human colorectal cancer CosMx atlas (\url{https://doi.org/10.5281/zenodo.15574384})~\cite{crowellTracingColorectalMalignancy2025}, and the SPAC-seq mouse lung-metastasis Visium HD CRISPR screen portal (\url{https://spac.pku-genomics.org/#/download}, including corrected post-issue-\#4 coordinate files)~\cite{zhangUncoveringSpatiallyResolved2026}. Preprocessed sharded AnnData Zarr v3 Common Datasets are hosted on LaminDB in \texttt{openproblems-bio/openproblems-staging} under \texttt{hackathon/spatial\_perturbation/} (\Cref{tab:lamin-artifacts}), and all Viash components, API schemas, Nextflow workflows, and conversion scripts are implemented in the \texttt{task\_spatial\_perturbation} repository.
 
 \section{References}
 \label{sec:references}

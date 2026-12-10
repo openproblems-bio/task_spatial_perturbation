@@ -137,21 +137,21 @@ fi
 T0=$(date +%s)
 log "=== Stage 1B: Fetch test resources & run full viash ns test (all 16 components) ==="
 fetch_lamin_dataset "JXXl6AKBD6hBfyaS0000" "$LOCAL_REPO/resources_test/common/whole_brain_atlas_test/dataset.anndata.zarr" | tee -a "$MAIN_LOG" "$SDS_OUT/overnight.log"
-mkdir -p "$LOCAL_REPO/resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex"
+mkdir -p "$LOCAL_REPO/resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex"
 "$LOCAL_REPO/target/executable/data_processors/process_dataset/process_dataset" \
   --input "$LOCAL_REPO/resources_test/common/whole_brain_atlas_test/dataset.anndata.zarr" \
   --query_id "astrocyte__Thalamus__Isocortex" \
-  --output_train "$LOCAL_REPO/resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/train.anndata.zarr" \
-  --output_test "$LOCAL_REPO/resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/test.anndata.zarr" \
-  --output_solution "$LOCAL_REPO/resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr"
+  --output_train "$LOCAL_REPO/resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/train.anndata.zarr" \
+  --output_test "$LOCAL_REPO/resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/test.anndata.zarr" \
+  --output_solution "$LOCAL_REPO/resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr"
 "$LOCAL_REPO/target/executable/control_methods/technical_duplicate/technical_duplicate" \
-  --input_train "$LOCAL_REPO/resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/train.anndata.zarr" \
-  --input_test "$LOCAL_REPO/resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/test.anndata.zarr" \
-  --output "$LOCAL_REPO/resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/prediction.anndata.zarr"
+  --input_train "$LOCAL_REPO/resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/train.anndata.zarr" \
+  --input_test "$LOCAL_REPO/resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/test.anndata.zarr" \
+  --output "$LOCAL_REPO/resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/prediction.anndata.zarr"
 "$LOCAL_REPO/target/executable/metrics/energy_distance/energy_distance" \
-  --input_solution "$LOCAL_REPO/resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr" \
-  --input_prediction "$LOCAL_REPO/resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/prediction.anndata.zarr" \
-  --output "$LOCAL_REPO/resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/score.json"
+  --input_solution "$LOCAL_REPO/resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr" \
+  --input_prediction "$LOCAL_REPO/resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/prediction.anndata.zarr" \
+  --output "$LOCAL_REPO/resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/score.json"
 
 if viash ns test --parallel > "$LOCAL_ROOT/logs/stage1_viash_ns_test.log" 2>&1; then
   cp -f "$LOCAL_ROOT/logs/stage1_viash_ns_test.log" "$SDS_OUT/stage1_viash_ns_test.log"

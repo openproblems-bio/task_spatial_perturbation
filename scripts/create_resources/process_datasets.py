@@ -7,7 +7,7 @@
 Finds the latest version of every common dataset (`hackathon/spatial_perturbation/<id>.anndata.zarr`)
 used by this task in the instance and launches the `process_datasets` workflow of the given revision
 on each of them, as a run of its own so LaminDB links each task dataset to the one common dataset
-it came from. The task datasets are published to `task_spatial_context_transfer/datasets/<version>/<id>/`,
+it came from. The task datasets are published to `task_spatial_perturbation/datasets/<version>/<id>/`,
 where the version is `vMAJOR.MINOR` for a release and `dev` otherwise.
 
 Run from the root of the repository:

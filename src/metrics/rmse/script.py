@@ -6,8 +6,8 @@ import anndata as ad
 
 ## VIASH START
 par = {
-    "input_solution": "resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr",
-    "input_prediction": "resources_test/task_spatial_context_transfer/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/prediction.anndata.zarr",
+    "input_solution": "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr",
+    "input_prediction": "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/prediction.anndata.zarr",
     "output": "score.json",
 }
 meta = {
