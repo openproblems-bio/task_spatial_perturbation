@@ -43,7 +43,7 @@ method_filter = { id, state, comp ->
   def norm = state.dataset_uns.normalization_id
   def pref = comp.config.info.preferred_normalization
   // Every Task 1 dataset store carries both `layers['counts']` and `layers['normalized']` (phi).
-  def norm_check = (norm == "log_median") || (norm == "log_cp10k" && pref == "counts") || norm == pref
+  def norm_check = (pref == null) || (norm == pref)
   def paramset_check = methodMatchesParamset(state, comp.config.name)
   def method_check = checkMethodAllowed(
     comp.config.name,
@@ -227,9 +227,7 @@ workflow run_wf {
   scored_ch = metric_ch
     | map{ id, state ->
       def raw = readJson(state.metric_output)
-      def vals = (raw.metric_values ?: []).collect{ v -> v == null ? Double.NaN : v }
       def score_uns = raw + [
-        metric_values: vals,
         paramset_name: state.paramset_name,
         paramset: state.paramset,
         metric_component: state.metric_id,
@@ -274,7 +272,7 @@ workflow run_wf {
   meta_ch = dataset_ch
     // only keep one normalization entry per dataset
     | filter{ id, state ->
-      state.dataset_uns.normalization_id in ["log_median", "log_cp10k"]
+      state.dataset_uns.normalization_id == "log_median"
     }
     | joinStates { ids, states ->
       // gather the dataset metadata, without the normalization id

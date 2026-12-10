@@ -19,7 +19,7 @@ links:
   documentation: https://numpy.org/doc/stable/
 
 info:
-  preferred_normalization: log_cp10k
+  input_layer: normalized
 
 arguments:
   - name: "--min_cells"

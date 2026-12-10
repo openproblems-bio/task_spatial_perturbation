@@ -14,7 +14,7 @@ description: |
   overshoot worse than `no_change` (such as SpatialProp) receive negative scaled scores (`< 0`).
 
 info:
-  preferred_normalization: log_cp10k
+  input_layer: normalized
 
 resources:
   - type: python_script

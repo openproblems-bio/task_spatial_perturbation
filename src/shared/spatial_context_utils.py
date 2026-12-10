@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+import hashlib
+import hmac
 import json
 import os
 import sys
@@ -620,6 +622,34 @@ def spearman_brown(r: float) -> float:
     return float(2.0 * r / (1.0 + r)) if np.isfinite(r) and r > -1.0 else float("nan")
 
 
+def technical_duplicate_witness(solution_adata) -> str:
+    """Compute a SHA-256 digest over held-out target raw counts in `solution_adata`.
+
+    Only `control_methods` and `metrics` receive `input_solution`; regular benchmark
+    `methods` receive only `input_train` and `input_test` (with held-out target cells
+    physically stripped). Requiring this witness prevents any method without `input_solution`
+    from triggering positive-control (`T_B` vs `T_A`) scoring.
+    """
+    pop = solution_adata.obs["population"].astype(str).to_numpy()
+    tgt_rows = np.flatnonzero(pop == "target")
+    order = np.argsort(solution_adata.obs_names.astype(str).to_numpy()[tgt_rows], kind="mergesort")
+    rows = tgt_rows[order]
+    counts = solution_adata.layers["counts"]
+    tgt_counts = counts[rows].tocsr() if sp.issparse(counts) else sp.csr_matrix(counts[rows])
+    tgt_counts = tgt_counts.copy()
+    tgt_counts.sort_indices()
+    tgt_counts.eliminate_zeros()
+
+    hasher = hashlib.sha256()
+    hasher.update(b"technical_duplicate_v1\0")
+    hasher.update(str(solution_adata.uns.get("dataset_id", "")).encode("utf-8") + b"\0")
+    hasher.update(np.asarray(tgt_counts.shape, dtype="<i8").tobytes())
+    hasher.update(np.asarray(tgt_counts.indptr, dtype="<i8").tobytes())
+    hasher.update(np.asarray(tgt_counts.indices, dtype="<i4").tobytes())
+    hasher.update(np.asarray(tgt_counts.data, dtype="<i8").tobytes())
+    return hasher.hexdigest()
+
+
 def evaluate_predictions(
     solution_adata,
     prediction_adata,
@@ -629,7 +659,7 @@ def evaluate_predictions(
 
     Aggregation order matches `plans/task1_evaluation.md` §7 (`aggregate.py`):
       1. Per `(section, repeat, orientation, draw)`, score prediction of `S_2` against `T_A`
-         (or `T_B` directly when `uns.get('control_mode') == 'technical_duplicate'`).
+         (or `T_B` directly when a verified `input_solution` witness from `technical_duplicate` is present).
       2. Apply the `0.8` section reliability gate to `pearson_delta` using the section's
          mean split-half Spearman-Brown reliability across its evaluations.
       3. Average evaluations and anchor draws within each section, then average across sections.
@@ -651,7 +681,16 @@ def evaluate_predictions(
         components=np.asarray(solution_adata.varm["pca50_components"], dtype=np.float64),
     )
 
-    is_tech_dup = str(prediction_adata.uns.get("control_mode", "")) == "technical_duplicate"
+    if "control_mode" in prediction_adata.uns:
+        raise ValueError("Unsupported prediction.uns['control_mode']; oracle-bypass flags are disallowed.")
+    witness = prediction_adata.uns.get("_technical_duplicate_witness")
+    if witness is not None:
+        expected_witness = technical_duplicate_witness(solution_adata)
+        if not hmac.compare_digest(str(witness), expected_witness):
+            raise ValueError("Invalid technical_duplicate witness: prediction was not derived from input_solution.")
+        is_tech_dup = True
+    else:
+        is_tech_dup = False
 
     pred_matrix = prediction_adata.layers["prediction"]
     if sp.issparse(pred_matrix):

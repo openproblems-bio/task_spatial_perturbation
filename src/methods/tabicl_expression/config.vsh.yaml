@@ -24,7 +24,7 @@ links:
   documentation: https://github.com/soda-inria/tabicl
 
 info:
-  preferred_normalization: log_cp10k
+  input_layer: normalized
 
 arguments:
   - name: "--n_components"

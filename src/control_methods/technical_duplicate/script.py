@@ -24,7 +24,7 @@ for candidate in (meta.get("resources_dir"), str(_here.parents[2] / "shared") if
     if candidate and candidate not in sys.path:
         sys.path.insert(0, candidate)
 
-from spatial_context_utils import apply_cli_overrides  # noqa: E402
+from spatial_context_utils import apply_cli_overrides, technical_duplicate_witness  # noqa: E402
 
 par = apply_cli_overrides(par)
 
@@ -32,8 +32,8 @@ input_test = ad.read_zarr(par["input_test"])
 input_solution = ad.read_zarr(par["input_solution"])
 
 # Populate a valid shape-(n_test, n_genes) sample from same-section target cells for schema
-# compliance, and set `control_mode = "technical_duplicate"` so metrics evaluate the exact
-# disjoint target tile half `T_B` per repeat and orientation as defined in SCOPE Round 4.
+# compliance, and attach an unforgeable SHA-256 digest of held-out `input_solution` target counts
+# so metrics verify positive-control access to `input_solution` before scoring `T_B` vs `T_A`.
 sol_pop = input_solution.obs["population"].astype(str).to_numpy()
 sol_sec = input_solution.obs["section_id"].astype(str).to_numpy()
 sol_phi = input_solution.layers["normalized"]
@@ -60,7 +60,7 @@ output = ad.AnnData(
         "dataset_id": str(input_test.uns["dataset_id"]),
         "normalization_id": str(input_test.uns["normalization_id"]),
         "method_id": meta["name"],
-        "control_mode": "technical_duplicate",
+        "_technical_duplicate_witness": technical_duplicate_witness(input_solution),
     },
 )
 output.write_zarr(par["output"])

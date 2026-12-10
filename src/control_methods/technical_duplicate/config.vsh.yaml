@@ -10,7 +10,7 @@ description: |
   the best score attainable given biological variation and sampling noise within `target_context`.
 
 info:
-  preferred_normalization: log_cp10k
+  input_layer: normalized
 
 resources:
   - type: python_script

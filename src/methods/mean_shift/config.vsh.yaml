@@ -19,7 +19,7 @@ links:
   documentation: https://github.com/PMBio/cellina
 
 info:
-  preferred_normalization: counts
+  input_layer: counts
 
 resources:
   - type: python_script

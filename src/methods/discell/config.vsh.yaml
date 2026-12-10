@@ -22,7 +22,7 @@ links:
   documentation: https://github.com/molen89/DisCell/tree/main/docs
 
 info:
-  preferred_normalization: counts
+  input_layer: counts
 
 arguments:
   - name: "--epochs"

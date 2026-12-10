@@ -7,11 +7,11 @@ to `--staging-dir` (e.g. `/tmp/scope_openproblems_zarr`), validates all required
 optionally uploads them to `openproblems-bio/openproblems-staging` under
 `hackathon/spatial_perturbation/<dataset_id>.anndata.zarr`.
 
-Usage on beauty/beast:
+Usage:
     ANNDATA_AUTO_SHARD_ZARR_V3=1 uv run --with "lamindb==2.12.2,anndata==0.13.2,zarr==3.4.2,s3fs,pyarrow,scipy,h5py,scikit-learn" \\
         python prepare_and_upload_lamin.py \\
-        --results-root /home/pschaefer/sds-hd/sd22b002/guest/results/SCOPE \\
-        --staging-dir /tmp/scope_openproblems_zarr \\
+        --results-root "$SCOPE_OUTPUTS" \\
+        --staging-dir "${TMPDIR:-/tmp}/scope_openproblems_zarr" \\
         --datasets whole_brain_atlas_test whole_brain_atlas ovarian_cancer_xenium colorectal_cancer_atlas spac_seq \\
         --upload
 """
@@ -1135,7 +1135,14 @@ def upload_to_lamin(built: list[tuple[str, Path, str]]) -> dict[str, dict[str, s
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--results-root", type=Path, required=True)
+    default_results_root = Path(os.environ["SCOPE_OUTPUTS"]) if os.environ.get("SCOPE_OUTPUTS") else None
+    parser.add_argument(
+        "--results-root",
+        type=Path,
+        default=default_results_root,
+        required=default_results_root is None,
+        help="Root directory of SCOPE outputs (defaults to $SCOPE_OUTPUTS if set).",
+    )
     parser.add_argument("--staging-dir", type=Path, required=True)
     parser.add_argument(
         "--datasets",

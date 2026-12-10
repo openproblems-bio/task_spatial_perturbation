@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# End-to-end 3-stage overnight OpenProblems workstation verification on Beauty / Beast.
-# Runs Nextflow work dirs and Podman containers on fast node-local NVMe (/tmp) while
-# archiving logs, published results, HTML QC reports, and MORNING_SUMMARY.md to SDS.
+# End-to-end 3-stage overnight OpenProblems workstation verification (rootless Podman + NVIDIA CDI).
+# Runs Nextflow work dirs and Podman containers on fast node-local scratch ($TMPDIR / /tmp) while
+# archiving logs, published results, HTML QC reports, and MORNING_SUMMARY.md to $SCOPE_OUTPUTS (or temp/results).
 
 set -uo pipefail
 
@@ -9,7 +9,9 @@ REPO_ROOT=$(git rev-parse --show-toplevel)
 cd "$REPO_ROOT"
 
 export PATH="$HOME/.pixi/bin:$HOME/.local/bin:/run/wrappers/bin:/run/current-system/sw/bin:$PATH"
-export LD_LIBRARY_PATH="/run/opengl-driver/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+if [ -n "${NIX_NVIDIA_DRIVER_LIB_DIR:-}" ] && [ -d "$NIX_NVIDIA_DRIVER_LIB_DIR" ]; then
+  export LD_LIBRARY_PATH="${NIX_NVIDIA_DRIVER_LIB_DIR}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
 export ANNDATA_AUTO_SHARD_ZARR_V3=1
 export NXF_SYNTAX_PARSER=v1
 export OP_GPU_DEVICE="${OP_GPU_DEVICE:-1}"
@@ -23,8 +25,11 @@ if ! id -nG 2>/dev/null | grep -qw docker; then
 fi
 
 RUN_TAG="${RUN_TAG:-$(date +%Y-%m-%d_%H-%M-%S)}"
-LOCAL_ROOT="/tmp/pschaefer-op-overnight/${RUN_TAG}"
-SDS_OUT="${SDS_OUT:-$HOME/sds-hd/sd22b002/guest/results/SCOPE/openproblems_overnight_${RUN_TAG}}"
+TMP_BASE="${TMPDIR:-/tmp}"
+TMP_BASE="${TMP_BASE%/}"
+LOCAL_ROOT="${LOCAL_ROOT:-${TMP_BASE}/${USER:-user}-op-overnight/${RUN_TAG}}"
+ARCHIVE_BASE="${SCOPE_OUTPUTS:-$REPO_ROOT/temp/results}"
+SDS_OUT="${SDS_OUT:-${ARCHIVE_OUT:-${ARCHIVE_BASE}/openproblems_overnight_${RUN_TAG}}}"
 
 mkdir -p "$LOCAL_ROOT"/{common,datasets,published,work,logs,lamin_cache} "$SDS_OUT"
 export NXF_WORK="$LOCAL_ROOT/work"
@@ -59,7 +64,7 @@ cd "$LOCAL_REPO"
 
 # Materialize .venv on fast node-local NVMe so uv/lamindb cold imports take <1s instead of ~60s over SSHFS
 export UV_PROJECT_ENVIRONMENT="$LOCAL_ROOT/.venv"
-export UV_CACHE_DIR="/tmp/pschaefer-uv-cache"
+export UV_CACHE_DIR="${UV_CACHE_DIR:-${TMP_BASE}/${USER:-user}-uv-cache}"
 uv sync --frozen --project "$LOCAL_REPO" >/dev/null 2>&1
 
 GIT_COMMIT=$(git rev-parse HEAD)
@@ -147,6 +152,7 @@ mkdir -p "$LOCAL_REPO/resources_test/task_spatial_perturbation/whole_brain_atlas
 "$LOCAL_REPO/target/executable/control_methods/technical_duplicate/technical_duplicate" \
   --input_train "$LOCAL_REPO/resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/train.anndata.zarr" \
   --input_test "$LOCAL_REPO/resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/test.anndata.zarr" \
+  --input_solution "$LOCAL_REPO/resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr" \
   --output "$LOCAL_REPO/resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/prediction.anndata.zarr"
 "$LOCAL_REPO/target/executable/metrics/energy_distance/energy_distance" \
   --input_solution "$LOCAL_REPO/resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr" \

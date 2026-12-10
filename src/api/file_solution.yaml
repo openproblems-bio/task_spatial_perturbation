@@ -1,13 +1,14 @@
 type: file
 example: "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr"
 label: "Ground-Truth Solution and Spatial Tile Splits"
-summary: Held-out target cells, clean source cells, frozen PCA-50, and 400 um spatial tile splits for evaluation.
+summary: Held-out target cells, clean source cells, frozen PCA-50, and spatial tile splits for evaluation.
 description: |
   Contains the union of clean source focal cells (`population == 'source'`) and held-out
   target-context focal cells (`population == 'target'`), together with their normalized expression
   `layers['normalized']` (phi), the frozen 50-component evaluation PCA (`var['pca50_mean']`,
-  `varm['pca50_components']`), and the deterministic 400 um spatial-tile A/B split assignments
-  (`obsm['split_halves']` and `uns['split_summary_json']`) across 5 repeats and 2 orientations.
+  `varm['pca50_components']`), and the deterministic spatial-tile A/B split assignments
+  (`obsm['split_halves']` and `uns['split_kinds_json']`, 400 um tiles by default or `uns['split_tile_um']`)
+  across 5 repeats and 2 orientations.
 info:
   format:
     type: anndata_zarr
@@ -106,6 +107,18 @@ info:
         name: query_id
         description: Query identifier (`<cell_type>__<source>__<target>`).
         required: true
+      - type: string
+        name: query_cell_type
+        description: Focal cell type `c*` being transferred.
+        required: false
+      - type: string
+        name: source_context
+        description: Source spatial context `d_src`.
+        required: false
+      - type: string
+        name: target_context
+        description: Target spatial context `d_tgt`.
+        required: false
       - type: integer
         name: n_draws
         description: Number of anchor draws stacked in `test` (3).
@@ -118,3 +131,19 @@ info:
         name: split_kinds_json
         description: JSON mapping `(section_id, repeat, population)` to split type ("tile", "cell", or "none").
         required: true
+      - type: double
+        name: split_tile_um
+        description: Spatial-tile side length in micrometres used for evaluation A/B splits (defaults to 400.0; 75.0 on `spac_seq`).
+        required: false
+      - type: integer
+        name: min_tiles_per_half
+        description: Minimum occupied spatial tiles required in each split half (defaults to 4; 2 on `spac_seq`).
+        required: false
+      - type: integer
+        name: min_cells_per_half
+        description: Minimum cells required in each split half (defaults to 50).
+        required: false
+      - type: double
+        name: min_reliability
+        description: Section-level Spearman-Brown split-half reliability threshold gating `pearson_delta` (defaults to 0.8; 0.6 on `spac_seq`).
+        required: false

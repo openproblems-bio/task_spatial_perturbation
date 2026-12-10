@@ -1,4 +1,5 @@
 import json
+import math
 from pathlib import Path
 import sys
 
@@ -29,11 +30,13 @@ solution = ad.read_zarr(par["input_solution"])
 prediction = ad.read_zarr(par["input_prediction"])
 scores = evaluate_predictions(solution, prediction, metrics_to_compute=("energy_distance",))
 
+val = float(scores["energy_distance"])
+is_finite = math.isfinite(val)
 out = {
     "dataset_id": str(prediction.uns["dataset_id"]),
     "normalization_id": str(prediction.uns["normalization_id"]),
     "method_id": str(prediction.uns["method_id"]),
-    "metric_ids": ["energy_distance"],
-    "metric_values": [float(scores["energy_distance"])],
+    "metric_ids": ["energy_distance"] if is_finite else [],
+    "metric_values": [val] if is_finite else [],
 }
-Path(par["output"]).write_text(json.dumps(out, indent=2) + "\n")
+Path(par["output"]).write_text(json.dumps(out, indent=2, allow_nan=False) + "\n")

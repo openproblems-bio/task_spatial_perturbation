@@ -118,3 +118,27 @@ info:
         name: queries_json
         description: JSON-encoded list of (query_id, cell_type, source, target) query definitions.
         required: true
+      - type: object
+        name: frozen_anchors
+        description: Optional mapping from `query_id` to frozen `(1 + n_draws) x n_source` int64 source and anchor row indices.
+        required: false
+      - type: boolean
+        name: collapse_non_query_contexts
+        description: Optional flag collapsing non-query training contexts into `{source_context, target_context, "other_perturbed", "unannotated"}` (used on pooled CRISPR screens).
+        required: false
+      - type: double
+        name: split_tile_um
+        description: Optional spatial-tile side length in micrometres for evaluation A/B splits (defaults to 400.0; 75.0 on `spac_seq`).
+        required: false
+      - type: integer
+        name: min_tiles_per_half
+        description: Optional minimum occupied spatial tiles required in each split half (defaults to 4; 2 on `spac_seq`).
+        required: false
+      - type: integer
+        name: min_cells_per_half
+        description: Optional minimum cells required in each split half (defaults to 50).
+        required: false
+      - type: double
+        name: min_reliability
+        description: Optional section-level Spearman-Brown split-half reliability threshold gating `pearson_delta` (defaults to 0.8; 0.6 on `spac_seq`).
+        required: false

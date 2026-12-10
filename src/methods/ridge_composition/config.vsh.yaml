@@ -18,7 +18,7 @@ links:
   documentation: https://scikit-learn.org/stable/modules/linear_model.html#ridge-regression-and-classification
 
 info:
-  preferred_normalization: log_cp10k
+  input_layer: normalized
 
 arguments:
   - name: "--seed"

@@ -31,13 +31,14 @@ prediction = ad.read_zarr(par["input_prediction"])
 scores = evaluate_predictions(solution, prediction, metrics_to_compute=("pearson_delta",))
 
 val = float(scores["pearson_delta"])
+is_finite = math.isfinite(val)
 out = {
     "dataset_id": str(prediction.uns["dataset_id"]),
     "normalization_id": str(prediction.uns["normalization_id"]),
     "method_id": str(prediction.uns["method_id"]),
-    "metric_ids": ["pearson_delta"],
-    # Emit strict RFC 8259 JSON (`null` when reliability < 0.8 gates out pearson_delta)
-    # so Nextflow's JsonSlurper can parse score.json without failing on bare `NaN`.
-    "metric_values": [val if math.isfinite(val) else None],
+    # Emit empty parallel arrays (`string[]` / `double[]` of equal length 0) when the section
+    # split-half reliability gate excludes all sections, keeping score.json and results_v4 finite.
+    "metric_ids": ["pearson_delta"] if is_finite else [],
+    "metric_values": [val] if is_finite else [],
 }
 Path(par["output"]).write_text(json.dumps(out, indent=2, allow_nan=False) + "\n")

@@ -19,7 +19,7 @@ links:
   documentation: https://github.com/ma-compbio/Steamboat
 
 info:
-  preferred_normalization: log_cp10k
+  input_layer: normalized
 
 arguments:
   - name: "--max_epoch"
