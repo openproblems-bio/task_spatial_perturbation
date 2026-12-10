@@ -7,9 +7,8 @@ version: dev
 license: MIT
 keywords: [single-cell, spatial-transcriptomics, context-transfer, niche-response, counterfactual, perturbation, openproblems, benchmark]
 links:
-  # TODO(openproblems-transfer): switch owner from psl-schaefer to openproblems-bio once transferred.
-  issue_tracker: https://github.com/psl-schaefer/task_spatial_context_transfer/issues
-  repository: https://github.com/psl-schaefer/task_spatial_context_transfer
+  issue_tracker: https://github.com/openproblems-bio/task_spatial_perturbation/issues
+  repository: https://github.com/openproblems-bio/task_spatial_perturbation
   docker_registry: ghcr.io
 
 label: Spatial Context Transfer
