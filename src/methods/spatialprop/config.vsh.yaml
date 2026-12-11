@@ -1,0 +1,59 @@
+__merge__: ../../api/comp_method.yaml
+
+name: spatialprop
+label: SpatialProp
+summary: "Two-hop Graph Isomorphism Network reconstructing masked center-cell expression from Delaunay neighborhoods."
+description: |
+  Fits SpatialProp's 2-layer Graph Isomorphism Network (pinned commit `6a81e05`, `hidden_channels=64`,
+  `WeightedL1Loss`) on two-hop subgraphs of the 200 um Delaunay training graph with center-cell
+  expression zeroed out. At inference under the `refill` rule, predicts target expression from the
+  two-hop non-`query_cell_type` Delaunay subgraph around each target anchor coordinate and rescales
+  to the source cell's total `phi` sum (`direct` readout).
+
+references:
+  doi:
+    - 10.64898/2025.11.30.691355
+
+links:
+  repository: https://github.com/abuendia/spatial-prop
+  documentation: https://github.com/abuendia/spatial-prop
+
+info:
+  input_layer: normalized
+
+arguments:
+  - name: "--epochs"
+    type: integer
+    default: 100
+    info:
+      test_default: 2
+    description: Number of GIN training epochs.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: Random seed for model initialization and batch shuffling.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/shared/spatial_context_utils.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      - type: docker
+        run: apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+      - type: python
+        packages:
+          - setuptools<81
+          - six>=1.16
+          - torch-geometric
+      - type: docker
+        run: pip install --no-deps git+https://github.com/abuendia/spatial-prop@6a81e05acf84d31235e446b022922f77040d8c4a
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [hightime, highmem, midcpu, gpu]

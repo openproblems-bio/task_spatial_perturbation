@@ -1,73 +1,144 @@
 type: file
-example: "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
-label: "Common Dataset"
-summary: A subset of the common dataset.
+example: "resources_test/common/whole_brain_atlas_test/dataset.anndata.zarr"
+label: "Common Spatial Context Dataset"
+summary: A single-cell spatial transcriptomics dataset with cell-type and tissue-context annotations.
+description: |
+  Preprocessed single-cell spatial transcriptomics dataset in AnnData Zarr format.
+  Contains raw integer counts (`layers['counts']`), study-median log1p normalized expression
+  (`layers['normalized']`), 2D cell centroid coordinates in micrometres (`obsm['spatial']`),
+  section, subject, cell-type, and spatial-context annotations (`obs`), gene symbols and
+  frozen evaluation PCA parameters (`var`, `varm`), and Task 1 query definitions (`uns['queries_json']`).
 info:
   format:
     type: anndata_zarr
     layers:
       - type: integer
         name: counts
-        description: Raw counts
+        description: Raw non-negative integer counts over modeled genes.
         required: true
       - type: double
         name: normalized
-        description: Normalized expression values
+        description: Normalized expression phi = log1p(counts / total * median_total).
         required: true
     obs:
       - type: string
         name: cell_type
-        description: Cell type information
+        description: Harmonized cell-type identity of each cell.
         required: true
       - type: string
-        name: batch
-        description: Batch information
+        name: context
+        description: Spatial tissue domain or context annotation ("unannotated" if outside domains).
+        required: true
+      - type: string
+        name: section_id
+        description: Spatial tissue section identifier.
+        required: true
+      - type: string
+        name: subject_id
+        description: Donor, animal, or patient identifier.
+        required: true
+      - type: string
+        name: sample_id
+        description: Sample identifier.
+        required: false
+      - type: string
+        name: source_cell_id
+        description: Upstream cell identifier in the source study.
+        required: false
+      - type: integer
+        name: n_counts_modeled_genes
+        description: Observed library size summed across modeled genes.
         required: true
     var:
-      - type: boolean
-        name: hvg
-        description: Whether or not the feature is considered to be a 'highly variable gene'
+      - type: string
+        name: feature_name
+        description: Human-readable gene symbol.
         required: true
       - type: double
-        name: hvg_score
-        description: A ranking of the features by hvg.
+        name: pca50_mean
+        description: Per-gene mean of phi used by the frozen 50-component evaluation PCA.
         required: true
     obsm:
       - type: double
-        name: X_pca
-        description: The resulting PCA embedding.
+        name: spatial
+        description: 2D spatial centroid coordinates (x, y) in micrometres within each section.
+        required: true
+    varm:
+      - type: double
+        name: pca50_components
+        description: Loading matrix (n_genes x n_components) of the frozen evaluation PCA.
         required: true
     uns:
       - type: string
         name: dataset_id
-        description: "A unique identifier for the dataset"
+        description: Unique identifier for the dataset.
         required: true
-      - name: dataset_name
-        type: string
-        description: Nicely formatted name.
+      - type: string
+        name: dataset_name
+        description: Human-readable name of the dataset.
         required: true
       - type: string
         name: dataset_url
         description: Link to the original source of the dataset.
         required: false
-      - name: dataset_reference
-        type: string
-        description: Bibtex reference of the paper in which the dataset was published.
+      - type: string
+        name: dataset_reference
+        description: DOI or BibTeX reference of the original dataset publication.
         required: false
         multiple: true
-      - name: dataset_summary
-        type: string
-        description: Short description of the dataset.
+      - type: string
+        name: dataset_summary
+        description: Short summary of the dataset.
         required: true
-      - name: dataset_description
-        type: string
-        description: Long description of the dataset.
+      - type: string
+        name: dataset_description
+        description: Detailed description of the dataset and its spatial context-transfer queries.
         required: true
-      - name: dataset_organism
-        type: string
-        description: The organism of the sample in the dataset.
+      - type: string
+        name: dataset_organism
+        description: Organism identifier (e.g. mus_musculus, homo_sapiens).
         required: false
       - type: string
         name: normalization_id
-        description: "Which normalization was used"
+        description: Identifier of the normalization scheme ("log_median").
         required: true
+      - type: double
+        name: median_total
+        description: Study-wide median count total used by log_median normalization.
+        required: true
+      - type: string
+        name: study_id
+        description: SCOPE study identifier.
+        required: true
+      - type: double
+        name: knn8_cap_um
+        description: 99th-percentile 8th-nearest-neighbor distance cap in micrometres.
+        required: false
+      - type: string
+        name: queries_json
+        description: JSON-encoded list of (query_id, cell_type, source, target) query definitions.
+        required: true
+      - type: object
+        name: frozen_anchors
+        description: Optional mapping from `query_id` to frozen `(1 + n_draws) x n_source` int64 source and anchor row indices.
+        required: false
+      - type: boolean
+        name: collapse_non_query_contexts
+        description: Optional flag collapsing non-query training contexts into `{source_context, target_context, "other_perturbed", "unannotated"}` (used on pooled CRISPR screens).
+        required: false
+      - type: double
+        name: split_tile_um
+        description: Optional spatial-tile side length in micrometres for evaluation A/B splits (defaults to 400.0; 75.0 on `spac_seq`).
+        required: false
+      - type: integer
+        name: min_tiles_per_half
+        description: Optional minimum occupied spatial tiles required in each split half (defaults to 4; 2 on `spac_seq`).
+        required: false
+      - type: integer
+        name: min_cells_per_half
+        description: Optional minimum cells required in each split half (defaults to 50).
+        required: false
+      - type: double
+        name: min_reliability
+        description: Optional section-level Spearman-Brown split-half reliability threshold gating `pearson_delta` (defaults to 0.8; 0.6 on `spac_seq`).
+        required: false

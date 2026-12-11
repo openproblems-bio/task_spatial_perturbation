@@ -14,8 +14,13 @@ on:
           build with the provided version will be built.
         required: false
 
+permissions:
+  contents: write
+  packages: write
+
 jobs:
   build:
-    uses: viash-io/viash-actions/.github/workflows/build.yaml@v6
+    if: github.repository_owner == 'openproblems-bio' || github.event_name == 'workflow_dispatch'
+    uses: viash-io/viash-actions/.github/workflows/build.yaml@v7
     with:
       version: ${{ github.event.inputs.version }}

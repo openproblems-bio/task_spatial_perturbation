@@ -1,4 +1,5 @@
 include { findArgumentSchema } from "${meta.resources_dir}/helper.nf"
+import groovy.json.JsonSlurper
 
 workflow auto {
   findStates(params, meta.config)
@@ -14,6 +15,10 @@ workflow run_wf {
   main:
   output_ch = input_ch
 
+    | map { id, state ->
+      [id, state + [_meta: [join_id: id]]]
+    }
+
     | check_dataset_with_schema.run(
       fromState: { id, state ->
         def schema = findArgumentSchema(meta.config, "input")
@@ -25,7 +30,6 @@ workflow run_wf {
         ]
       },
       toState: { id, output, state ->
-        // read the output to see if dataset passed the qc
         def checks = readYaml(output.output)
         state + [
           "dataset": checks["exit_code"] == 0 ? state.input : null,
@@ -33,13 +37,36 @@ workflow run_wf {
       }
     )
 
-    // remove datasets which didn't pass the schema check
     | filter { id, state ->
       state.dataset != null
     }
 
+    | extract_uns_metadata.run(
+      fromState: [input: "dataset"],
+      toState: { id, output, state ->
+        state + [
+          dataset_uns: readYaml(output.output).uns
+        ]
+      }
+    )
+
+    // Fan each study Common Dataset out into one `(train, test, solution)` state per query
+    | flatMap { id, state ->
+      def queries = new JsonSlurper().parseText(state.dataset_uns.queries_json as String)
+      def allowed = state.queries_include ? (state.queries_include as Set) : null
+      queries
+        .findAll { q -> allowed == null || allowed.contains(q.query_id) }
+        .collect { q ->
+          def qid = q.query_id as String
+          [id + "__" + qid, state + [query_id: qid]]
+        }
+    }
+
     | process_dataset.run(
-      fromState: [ input: "dataset" ],
+      fromState: [
+        input: "dataset",
+        query_id: "query_id"
+      ],
       toState: [
         output_train: "output_train",
         output_test: "output_test",
@@ -47,8 +74,7 @@ workflow run_wf {
       ]
     )
 
-    // only output the files for which an output file was specified
-    | setState(["output_train", "output_test", "output_solution"])
+    | setState(["output_train", "output_test", "output_solution", "_meta"])
 
   emit:
   output_ch

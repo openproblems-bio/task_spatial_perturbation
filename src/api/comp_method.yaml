@@ -3,9 +3,10 @@ info:
   type: method
   type_info:
     label: Method
-    summary: A method.
+    summary: A spatial context-transfer prediction method.
     description: |
-      A method to predict the task effects.
+      Fits on `input_train` (non-held-out tissue) and predicts target-context expression in phi space
+      for every `(source_cell, draw)` query row of `input_test` under the `refill` neighborhood rule.
 arguments:
   - name: --input_train
     __merge__: file_train.yaml
@@ -24,5 +25,5 @@ test_resources:
     path: /common/component_tests/run_and_check_output.py
   - type: python_script
     path: /common/component_tests/check_config.py
-  - path: /resources_test/task_template/cxg_mouse_pancreas_atlas
-    dest: resources_test/task_template/cxg_mouse_pancreas_atlas
+  - path: /resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex
+    dest: resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex

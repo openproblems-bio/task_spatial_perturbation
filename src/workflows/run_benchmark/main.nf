@@ -9,14 +9,25 @@ workflow auto {
 
 // construct list of methods and control methods
 methods = [
-  true_labels,
-  random_labels,
-  logistic_regression
+  technical_duplicate,
+  no_change,
+  mean_shift,
+  ct_mean_shift,
+  ridge_expression,
+  ridge_composition,
+  tabicl_expression,
+  tabicl_composition,
+  cellina,
+  steamboat,
+  spatialprop,
+  discell
 ]
 
 // construct list of metrics
 metrics = [
-  accuracy
+  energy_distance,
+  rmse,
+  pearson_delta
 ]
 
 // the file names of the outputs that can be stored with --store_steps
@@ -25,15 +36,11 @@ store_filenames = [
   metric: "score.json"
 ]
 
-// which methods are run on a dataset: only on the normalisation the component
-// is asking for, only for its own paramsets, and only if allowed by
-// --methods_include/--methods_exclude
+// which methods are run on a dataset: only for its own paramsets, and only if
+// allowed by --methods_include/--methods_exclude. Every Task 1 dataset store
+// carries both `layers['counts']` and `layers['normalized']` (phi), so there is
+// no per-normalization fan-out to filter on.
 method_filter = { id, state, comp ->
-  def norm = state.dataset_uns.normalization_id
-  def pref = comp.config.info.preferred_normalization
-  // if the preferred normalisation is none at all,
-  // we can pass whichever dataset we want
-  def norm_check = (norm == "log_cp10k" && pref == "counts") || norm == pref
   def paramset_check = methodMatchesParamset(state, comp.config.name)
   def method_check = checkMethodAllowed(
     comp.config.name,
@@ -42,7 +49,7 @@ method_filter = { id, state, comp ->
     state.methods_exclude
   )
 
-  norm_check && paramset_check && method_check
+  paramset_check && method_check
 }
 
 // which metrics are run on a prediction: the ones the user asked for
@@ -216,7 +223,8 @@ workflow run_wf {
   // runs that produced them, so their resource usage can be found in the trace
   scored_ch = metric_ch
     | map{ id, state ->
-      def score_uns = readJson(state.metric_output) + [
+      def raw = readJson(state.metric_output)
+      def score_uns = raw + [
         paramset_name: state.paramset_name,
         paramset: state.paramset,
         metric_component: state.metric_id,
@@ -259,9 +267,9 @@ workflow run_wf {
    * GATHER METADATA *
    *******************/
   meta_ch = dataset_ch
-    // only keep one of the normalization methods
+    // only keep one normalization entry per dataset
     | filter{ id, state ->
-      state.dataset_uns.normalization_id == "log_cp10k"
+      state.dataset_uns.normalization_id == "log_median"
     }
     | joinStates { ids, states ->
       // gather the dataset metadata, without the normalization id
@@ -284,7 +292,7 @@ workflow run_wf {
       def new_state = [
         dataset_uns: dataset_uns,
         task_info: task_info,
-        _meta: states[0]._meta
+        _meta: (states[0]._meta ?: [:])
       ]
 
       ["output", new_state]
@@ -344,7 +352,7 @@ workflow run_wf {
         results_dir.resolve(filename).write(toYamlBlob(data))
       }
 
-      [ids[0], [output_results: results_dir, _meta: merged._meta]]
+      [ids[0], [output_results: results_dir, _meta: (merged._meta ?: [:])]]
     }
 
   /*****************

@@ -1,0 +1,55 @@
+__merge__: ../../api/comp_method.yaml
+
+name: steamboat
+label: Steamboat
+summary: "Self-supervised multi-head ego and local spatial attention model with reconstruction-shift readout."
+description: |
+  Fits Steamboat (v0.1.6, pinned commit `1d18ce7`, `n_heads=50`, `n_scales=2`) on per-section
+  8-nearest-neighbor distance-capped graphs of `input_train`. Because Steamboat's direct
+  reconstruction mixes imperfect self-reconstruction with context effects, predictions use
+  SCOPE's `shift` readout: `y_src + recon(y_src, N_anchor) - recon(y_src, N_own)`, where both
+  `N_anchor` and `N_own` are constructed on non-`query_cell_type` training cells under the `refill` rule.
+
+references:
+  doi:
+    - 10.1101/2025.04.06.647437
+
+links:
+  repository: https://github.com/ma-compbio/Steamboat
+  documentation: https://github.com/ma-compbio/Steamboat
+
+info:
+  input_layer: normalized
+
+arguments:
+  - name: "--max_epoch"
+    type: integer
+    default: 10000
+    info:
+      test_default: 20
+    description: Maximum number of Adam training epochs (early stopping `stop_eps=1e-4`, `stop_tol=200`).
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: Random seed for model initialization and masking.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/shared/spatial_context_utils.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      - type: docker
+        run: apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+      - type: python
+        packages:
+          - git+https://github.com/ma-compbio/Steamboat@1d18ce7c5993b525d662d7ffb03613de4332a856
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [hightime, highmem, midcpu, gpu]

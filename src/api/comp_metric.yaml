@@ -3,9 +3,11 @@ info:
   type: metric
   type_info:
     label: Metric
-    summary: A task template metric.
+    summary: Population-level distributional and centroid evaluation metric for spatial context transfer.
     description: |
-      A metric for evaluating method predictions.
+      Evaluates predicted target populations against held-out target ground truth across
+      5 spatial-tile split repeats (400 um tiles) x 2 orientations = 10 evaluations per section,
+      averaged over the 3 anchor draws.
 arguments:
   - name: "--input_solution"
     __merge__: file_solution.yaml
@@ -24,5 +26,5 @@ test_resources:
     path: /common/component_tests/run_and_check_output.py
   - type: python_script
     path: /common/component_tests/check_config.py
-  - path: /resources_test/task_template/cxg_mouse_pancreas_atlas
-    dest: resources_test/task_template/cxg_mouse_pancreas_atlas
+  - path: /resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex
+    dest: resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex

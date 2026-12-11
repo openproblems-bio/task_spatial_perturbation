@@ -3,14 +3,28 @@ info:
   type: data_processor
   type_info:
     label: Data processor
-    summary: A data processor.
+    summary: Splits a common spatial dataset into leakage-free train, test, and solution stores for one context-transfer query.
     description: |
-      A component for processing a Common Dataset into a task-specific dataset.
+      Constructs a leakage-free spatial context-transfer benchmark query `q = (c*, d_src, d_tgt)`
+      from a Common Spatial Context Dataset:
+        1. Excludes target focal cells, unannotated focal cells, and focal cells within the
+           200 um spatial leakage buffer of `d_tgt` from `output_train`.
+        2. Draws 3 deterministic eligible target anchor locations per clean source cell and
+           stacks `(source_cell, draw)` query rows into `output_test` without target expression.
+        3. Writes clean source and held-out target focal populations, frozen 50-component PCA,
+           and deterministic 400 um spatial-tile A/B splits (5 repeats) into `output_solution`.
 arguments:
   - name: "--input"
     __merge__: file_common_dataset.yaml
     direction: input
     required: true
+  - name: "--query_id"
+    type: string
+    direction: input
+    required: false
+    description: |
+      Identifier of the query to generate (`<cell_type>__<source>__<target>`).
+      Defaults to the first query listed in `input.uns['queries_json']`.
   - name: "--output_train"
     __merge__: file_train.yaml
     direction: output
@@ -24,8 +38,7 @@ arguments:
     direction: output
     required: true
 test_resources:
-  - path: /resources_test/common/cxg_mouse_pancreas_atlas
-    dest: resources_test/common/cxg_mouse_pancreas_atlas
+  - path: /resources_test/common/whole_brain_atlas_test
+    dest: resources_test/common/whole_brain_atlas_test
   - type: python_script
     path: /common/component_tests/run_and_check_output.py
-      

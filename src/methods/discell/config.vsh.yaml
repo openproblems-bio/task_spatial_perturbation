@@ -1,0 +1,62 @@
+__merge__: ../../api/comp_method.yaml
+
+name: discell
+label: DisCell
+summary: "Image-free variational model separating intrinsic cell state, GATv2 niche response, and clipped-Voronoi neighbor spillover, scored via shift readout."
+description: |
+  Fits DisCell (v0.1.0, pinned commit `ae65a66`, image-free configuration with default spillover
+  fraction `kappa=0.1`) independently per tissue section on `input_train` raw integer counts,
+  `cell_type` labels, and DisCell's clipped-Voronoi graph (30 um disc clip, 40 um centroid-distance
+  prune, edge kernel `face_um * exp(-d / 20 um)`). At inference under the `refill` rule, relocates
+  each source cell by shifting its niche-response latent `w_s + m_psi(c_anchor, t_s) - m_psi(c_own, t_s)`
+  via the fitted GATv2 niche descriptor over non-`query_cell_type` clipped-Voronoi neighbors, mixes
+  the decoded clean profile with the target neighborhood's spillover influx `(1 - kappa) * rho + kappa * rho_bar`,
+  maps mixtures to `phi` space, and applies SCOPE's `shift` readout `y_src + phi_anchor - phi_own`.
+
+references:
+  doi:
+    - 10.64898/2026.11.04.764463
+
+links:
+  repository: https://github.com/molen89/DisCell
+  documentation: https://github.com/molen89/DisCell/tree/main/docs
+
+info:
+  input_layer: counts
+
+arguments:
+  - name: "--epochs"
+    type: integer
+    default: 500
+    info:
+      test_default: 5
+    description: Maximum number of training epochs per section (validation early stopping patience 40).
+  - name: "--kappa"
+    type: double
+    default: 0.1
+    description: Assumed spillover fraction in [0, 1) from clipped-Voronoi neighbors.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: Random seed for model initialization, tile split, and training shuffle.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/shared/spatial_context_utils.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      - type: docker
+        run: apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+      - type: python
+        packages:
+          - git+https://github.com/molen89/DisCell@ae65a666f0f557dfd93dcdb9ee03a5b51898e640
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [hightime, highmem, midcpu, gpu]

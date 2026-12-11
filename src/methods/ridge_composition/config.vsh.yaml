@@ -1,0 +1,43 @@
+__merge__: ../../api/comp_method.yaml
+
+name: ridge_composition
+label: Ridge (Neighbor Composition)
+summary: "Context-shift ridge regression predicting focal-cell expression changes from Delaunay neighbor cell-type proportions."
+description: |
+  Fits a multi-output ridge regression (validation-tuned L2 penalty across `10^-5 .. 10^2`) on
+  training cells of `query_cell_type`, regressing `phi` onto the cell-type composition vector of
+  neighbors in the 200 um Delaunay training graph. At inference under the `refill` rule, predicts
+  `y_src + f(prop_ct(N_anchor)) - f(prop_ct(N_own))` using non-`query_cell_type` neighbors.
+
+references:
+  doi:
+    - 10.48550/arXiv.2606.08493
+
+links:
+  repository: https://github.com/scikit-learn/scikit-learn
+  documentation: https://scikit-learn.org/stable/modules/linear_model.html#ridge-regression-and-classification
+
+info:
+  input_layer: normalized
+
+arguments:
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: Random seed for the 90/10 train/validation split used to select the ridge penalty.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/shared/spatial_context_utils.py
+  - path: /src/shared/context_shift_models.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, midmem, midcpu]

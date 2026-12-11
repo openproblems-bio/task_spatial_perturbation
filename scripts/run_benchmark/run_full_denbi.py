@@ -5,9 +5,9 @@
 """Run the benchmark on de.NBI, publishing the results to LaminDB.
 
 Launches the `run_benchmark` workflow of the given revision on every dataset in a collection,
-by default the latest version of `task_template/datasets/<version>` made by
+by default the latest version of `task_spatial_perturbation/datasets/<version>` made by
 `scripts/create_resources/collect_datasets.py`. The results are published to
-`task_template/runs/run_<timestamp>/`.
+`task_spatial_perturbation/runs/run_<timestamp>/`.
 
 Each method and metric is registered as a transform in LaminDB first, so that every run in
 `runs.yaml` records which version of the component it used.

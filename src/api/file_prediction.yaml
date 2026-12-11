@@ -1,26 +1,40 @@
-#TODO: Change to the required and/or optional fields of the anndata
 type: file
-example: "resources_test/task_template/cxg_mouse_pancreas_atlas/prediction.anndata.zarr"
-label: "Predicted data"
-summary: A predicted dataset as output by a method.
+example: "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/prediction.anndata.zarr"
+label: "Predicted Target Expression"
+summary: Predicted target-context expression profiles in normalized phi space for each row of `test`.
+description: |
+  Predicted gene expression matrix in `layers['prediction']` matching the row order and genes of `test`
+  (`3 * |I_src|` rows x `n_genes` genes), expressed in the study's normalized phi space
+  `log1p(counts / total * median_total)`. Methods with a count likelihood draw counts at the
+  source cell's observed library size (`test.obs['n_counts_modeled_genes']`) and transform to phi
+  before writing `layers['prediction']`. Metrics clip negative entries at 0.
 info:
   format:
     type: anndata_zarr
+    layers:
+      - type: double
+        name: prediction
+        description: Predicted expression in phi space for each `(source_cell, draw)` row of `test`.
+        required: true
     obs:
       - type: string
-        name: label_pred
-        description: Predicted labels for the test cells.
+        name: source_cell_id
+        description: Source cell identifier matching `test.obs['source_cell_id']`.
+        required: true
+      - type: integer
+        name: draw
+        description: Anchor draw index matching `test.obs['draw']`.
         required: true
     uns:
       - type: string
         name: dataset_id
-        description: "A unique identifier for the dataset"
+        description: Unique benchmark query dataset identifier (`<study_id>__<query_id>`).
         required: true
       - type: string
         name: normalization_id
-        description: "Which normalization was used"
+        description: Identifier of the normalization scheme ("log_median").
         required: true
       - type: string
         name: method_id
-        description: "A unique identifier for the method"
+        description: Unique identifier for the method.
         required: true
