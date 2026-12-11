@@ -36,14 +36,11 @@ store_filenames = [
   metric: "score.json"
 ]
 
-// which methods are run on a dataset: only on the normalisation the component
-// is asking for, only for its own paramsets, and only if allowed by
-// --methods_include/--methods_exclude
+// which methods are run on a dataset: only for its own paramsets, and only if
+// allowed by --methods_include/--methods_exclude. Every Task 1 dataset store
+// carries both `layers['counts']` and `layers['normalized']` (phi), so there is
+// no per-normalization fan-out to filter on.
 method_filter = { id, state, comp ->
-  def norm = state.dataset_uns.normalization_id
-  def pref = comp.config.info.preferred_normalization
-  // Every Task 1 dataset store carries both `layers['counts']` and `layers['normalized']` (phi).
-  def norm_check = (pref == null) || (norm == pref)
   def paramset_check = methodMatchesParamset(state, comp.config.name)
   def method_check = checkMethodAllowed(
     comp.config.name,
@@ -52,7 +49,7 @@ method_filter = { id, state, comp ->
     state.methods_exclude
   )
 
-  norm_check && paramset_check && method_check
+  paramset_check && method_check
 }
 
 // which metrics are run on a prediction: the ones the user asked for

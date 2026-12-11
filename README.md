@@ -46,7 +46,8 @@ PCA of `phi`, all-gene root mean squared error (RMSE), and split-control
 Pearson Delta (with a section split-half reliability gate of 0.8 on
 observational atlases and 0.6 on `spac_seq`), bracketed by an empirical
 `technical_duplicate` upper bound and a provisional `no_change` lower
-bound (marked TODO for OpenProblems calibration review).
+bound (see `control_methods/no_change` for its open calibration
+question).
 
 ### LaminDB Datasets (`openproblems-bio/openproblems-staging`)
 
@@ -64,12 +65,6 @@ All Common Datasets are stored as sharded AnnData Zarr v3 artifacts
 | `ovarian_cancer_xenium` | `KRRiK6AmEOORuJVW0000` | `hackathon/spatial_perturbation/ovarian_cancer_xenium.anndata.zarr` | `363,435 x 5,101` | 8 |
 | `colorectal_cancer_atlas` | `4KawUGShluIXdEDl0000` | `hackathon/spatial_perturbation/colorectal_cancer_atlas.anndata.zarr` | `2,443,310 x 2,000` | 4 |
 | `spac_seq` | `OMolcBz70V1z2Yly0002` | `hackathon/spatial_perturbation/spac_seq.anndata.zarr` | `530,001 x 2,000` | 15 (CRISPR bystander PoC) |
-
-> **Note (`TODO(lower-bound-control)`)**: Decide with the OpenProblems
-> team whether `no_change` (with `pearson_delta = 0.0` when
-> `delta_pred == 0`) should remain in `control_methods/` or move to
-> `methods/` alongside a weaker permuted-cell floor so overshooting
-> methods remain inside `[0, 1]` scaled score bounds.
 
 ## Authors & contributors
 
@@ -153,9 +148,9 @@ Data structure:
 | `obs["source_cell_id"]` | `string` | (*Optional*) Upstream cell identifier in the source study. |
 | `obs["n_counts_modeled_genes"]` | `integer` | Observed library size summed across modeled genes. |
 | `var["feature_name"]` | `string` | Human-readable gene symbol. |
-| `var["pca50_mean"]` | `double` | (*Optional*) Per-gene mean of phi used by the frozen 50-component evaluation PCA. |
+| `var["pca50_mean"]` | `double` | Per-gene mean of phi used by the frozen 50-component evaluation PCA. |
 | `obsm["spatial"]` | `double` | 2D spatial centroid coordinates (x, y) in micrometres within each section. |
-| `varm["pca50_components"]` | `double` | (*Optional*) Loading matrix (n_genes x n_components) of the frozen evaluation PCA. |
+| `varm["pca50_components"]` | `double` | Loading matrix (n_genes x n_components) of the frozen evaluation PCA. |
 | `layers["counts"]` | `integer` | Raw non-negative integer counts over modeled genes. |
 | `layers["normalized"]` | `double` | Normalized expression phi = log1p(counts / total \* median_total). |
 | `uns["dataset_id"]` | `string` | Unique identifier for the dataset. |
@@ -519,15 +514,6 @@ Data structure:
 
 ## Quickstart
 
-### 1. Fast Pure-Python Smoke Run (no Docker required)
-
-``` bash
-uv run scripts/fetch_test_dataset.py
-uv run scripts/run_poc_local.py
-```
-
-### 2. Full Viash + Docker + Nextflow Workflow
-
 On **Apple Silicon Macs** (OrbStack / Docker Desktop), export
 `DOCKER_DEFAULT_PLATFORM=linux/amd64` when invoking `viash` directly
 (the helper scripts under `scripts/run_benchmark/` set this
@@ -549,23 +535,4 @@ On **Linux hosts with Docker + NVIDIA Container Toolkit**,
 ./scripts/project/build_all_docker_containers.sh
 ./scripts/project/test_all_components.sh
 ./scripts/run_benchmark/run_test_local.sh
-```
-
-On **Linux GPU workstations using rootless Podman + NVIDIA CDI**
-(exposing `podman.socket` via `DOCKER_HOST` for `viash`), run Nextflow
-with `-profile podman` and
-`scripts/run_benchmark/workstation_podman_gpu.config`:
-
-``` bash
-nextflow run . \
-  -main-script target/nextflow/workflows/run_benchmark/main.nf \
-  -profile podman \
-  -c common/nextflow_helpers/labels_ci.config \
-  -c scripts/run_benchmark/workstation_podman_gpu.config \
-  --id whole_brain_atlas_test__astrocyte__Thalamus__Isocortex \
-  --input_train resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/train.anndata.zarr \
-  --input_test resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/test.anndata.zarr \
-  --input_solution resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr \
-  --output_state state.yaml \
-  --publish_dir temp/results/workstation_test
 ```

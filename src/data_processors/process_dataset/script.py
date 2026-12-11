@@ -33,7 +33,6 @@ from spatial_context_utils import (  # noqa: E402
     MIN_RELIABILITY,
     MIN_TILES_PER_HALF,
     N_DRAWS,
-    N_PCA_COMPONENTS,
     N_REPEATS,
     TILE_UM,
     UNANNOTATED_CONTEXT,
@@ -127,11 +126,13 @@ else:
         if int((section_codes[source_cells] == sc_code).sum()) >= min_pop
         and int((section_codes[target_cells] == sc_code).sum()) >= min_pop
     ]
-    if evaluable_sec_codes:
-        eligible = eligible_all[np.isin(section_codes[eligible_all], evaluable_sec_codes)]
-        target_cells = target_cells[np.isin(section_codes[target_cells], evaluable_sec_codes)]
-    else:
-        eligible = eligible_all
+    if not evaluable_sec_codes:
+        raise ValueError(
+            f"Query {qid} has no evaluable section: every section with eligible anchors must hold "
+            f">= {min_pop} clean source cells and >= {min_pop} target cells of type {focal_ct!r}"
+        )
+    eligible = eligible_all[np.isin(section_codes[eligible_all], evaluable_sec_codes)]
+    target_cells = target_cells[np.isin(section_codes[target_cells], evaluable_sec_codes)]
     if not len(eligible):
         raise ValueError(f"Query {qid} has zero eligible target anchors")
     retained_source, anchors = draw_anchors(
@@ -229,20 +230,16 @@ sol_rows = np.concatenate([retained_source, target_cells])
 is_src_sol = np.zeros(len(sol_rows), dtype=bool)
 is_src_sol[: len(retained_source)] = True
 
-if "pca50_mean" in adata.var and "pca50_components" in adata.varm:
-    pca_mean = np.asarray(adata.var["pca50_mean"], dtype=np.float64)
-    pca_components = np.asarray(adata.varm["pca50_components"], dtype=np.float64)
-else:
-    dense_tr = np.clip(phi[train_rows].toarray().astype(np.float64), 0.0, None)
-    pca_mean = dense_tr.mean(axis=0)
-    centered = dense_tr - pca_mean
-    cov = (centered.T @ centered) / max(len(dense_tr) - 1, 1)
-    vals, vecs = np.linalg.eigh(cov)
-    n_comp = min(N_PCA_COMPONENTS, vecs.shape[1])
-    vecs = vecs[:, np.argsort(vals)[::-1][:n_comp]]
-    signs = np.sign(vecs[np.abs(vecs).argmax(axis=0), np.arange(n_comp)])
-    signs[signs == 0] = 1.0
-    pca_components = vecs * signs
+# The evaluation PCA must be the study-level one frozen outside every query's holdout;
+# a per-query refit would silently change the energy-distance embedding between queries.
+if "pca50_mean" not in adata.var or "pca50_components" not in adata.varm:
+    raise ValueError(
+        "Common dataset is missing the frozen evaluation PCA "
+        "(var['pca50_mean'] and varm['pca50_components']); "
+        "regenerate it with scripts/create_resources/prepare_and_upload_lamin.py"
+    )
+pca_mean = np.asarray(adata.var["pca50_mean"], dtype=np.float64)
+pca_components = np.asarray(adata.varm["pca50_components"], dtype=np.float64)
 
 split_halves, split_kinds = build_solution_splits(
     xy[sol_rows],

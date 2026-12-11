@@ -57,7 +57,7 @@ info:
       - type: double
         name: pca50_mean
         description: Per-gene mean of phi used by the frozen 50-component evaluation PCA.
-        required: false
+        required: true
     obsm:
       - type: double
         name: spatial
@@ -67,7 +67,7 @@ info:
       - type: double
         name: pca50_components
         description: Loading matrix (n_genes x n_components) of the frozen evaluation PCA.
-        required: false
+        required: true
     uns:
       - type: string
         name: dataset_id

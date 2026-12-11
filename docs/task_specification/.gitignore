@@ -10,3 +10,6 @@
 *.run.xml
 *.synctex.gz
 *.toc
+
+# Built specification PDF (compile from openproblems_task1.tex)
+openproblems_task1.pdf

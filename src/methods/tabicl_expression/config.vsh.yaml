@@ -62,6 +62,7 @@ resources:
   - type: python_script
     path: script.py
   - path: /src/shared/spatial_context_utils.py
+  - path: /src/shared/context_shift_models.py
 
 engines:
   - type: docker

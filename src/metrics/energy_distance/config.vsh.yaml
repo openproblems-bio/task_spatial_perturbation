@@ -27,6 +27,7 @@ resources:
   - type: python_script
     path: script.py
   - path: /src/shared/spatial_context_utils.py
+  - path: /src/shared/evaluation_utils.py
 
 engines:
   - type: docker

@@ -22,7 +22,8 @@ for candidate in (meta.get("resources_dir"), str(_here.parents[2] / "shared") if
     if candidate and candidate not in sys.path:
         sys.path.insert(0, candidate)
 
-from spatial_context_utils import apply_cli_overrides, evaluate_predictions  # noqa: E402
+from evaluation_utils import evaluate_predictions  # noqa: E402
+from spatial_context_utils import apply_cli_overrides  # noqa: E402
 
 par = apply_cli_overrides(par)
 

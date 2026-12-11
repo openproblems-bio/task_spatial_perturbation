@@ -18,9 +18,7 @@ meta = {
 }
 ## VIASH END
 
-# TODO(lower-bound-control): Confirm with the OpenProblems team whether `no_change` stays in
-# `control_methods/` (anchoring scaled score = 0 at zero predicted shift, with pearson_delta = 0.0)
-# or moves to `methods/` next to a weaker permuted-cell floor.
+# See TODO(lower-bound-control) in config.vsh.yaml for the open calibration question.
 
 _here = Path(__file__).resolve()
 for candidate in (meta.get("resources_dir"), str(_here.parents[2] / "shared") if len(_here.parents) > 2 else None):

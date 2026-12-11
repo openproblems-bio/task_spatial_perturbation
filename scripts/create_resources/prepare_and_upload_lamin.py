@@ -42,12 +42,11 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT / "src" / "shared") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "src" / "shared"))
 
+from evaluation_utils import pearson_corr, spearman_brown  # noqa: E402
 from spatial_context_utils import (  # noqa: E402
     build_solution_splits,
     compute_query_masks,
     eligible_target_anchors,
-    pearson_corr,
-    spearman_brown,
 )
 
 LAMIN_INSTANCE = "openproblems-bio/openproblems-staging"
