@@ -52,4 +52,7 @@ runners:
   - type: executable
   - type: nextflow
     directives:
-      label: [hightime, highmem, midcpu, gpu]
+      # hugegpu, not gpu: on the 2.4M-cell colorectal_cancer_atlas queries Steamboat
+      # needs more than 48 GB of VRAM (CUDA OOM on an RTX A6000); all four complete
+      # on an 80 GB H100.
+      label: [hightime, highmem, midcpu, hugegpu]
