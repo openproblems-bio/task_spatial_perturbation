@@ -268,7 +268,9 @@ sol_var["pca50_mean"] = pca_mean
 
 sol_uns = {
     **common_query_uns,
-    "dataset_name": f"{adata.uns['dataset_name']} — {focal_ct} ({src_ctx} -> {tgt_ctx})",
+    # Query first, study by its short id: the full study name is in dataset_summary,
+    # and a shared long prefix makes per-query labels indistinguishable when truncated.
+    "dataset_name": f"{focal_ct}: {src_ctx} -> {tgt_ctx} ({study_id})",
     "dataset_summary": (
         f"Spatial context transfer of {focal_ct} from {src_ctx} to {tgt_ctx} in {adata.uns['dataset_name']}."
     ),
