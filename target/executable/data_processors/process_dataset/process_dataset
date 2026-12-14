@@ -451,9 +451,9 @@ ENV OPENBLAS_NUM_THREADS=4
 ENV MKL_NUM_THREADS=4
 ENV NUMBA_NUM_THREADS=4
 LABEL org.opencontainers.image.description="Companion container for running component data_processors process_dataset"
-LABEL org.opencontainers.image.created="2026-12-14T08:09:46Z"
+LABEL org.opencontainers.image.created="2026-12-14T08:56:12Z"
 LABEL org.opencontainers.image.source="https://github.com/openproblems-bio/task_spatial_perturbation"
-LABEL org.opencontainers.image.revision="50d933c114e1363da310dc6e5e2e14ca6ceabd0d"
+LABEL org.opencontainers.image.revision="4b1066cc0fd174adb99b3a708770ce478706fb9a"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER

@@ -385,7 +385,7 @@ build_info:
   output: "target/nextflow/methods/ridge_expression"
   executable: "target/nextflow/methods/ridge_expression/main.nf"
   viash_version: "0.9.7"
-  git_commit: "50d933c114e1363da310dc6e5e2e14ca6ceabd0d"
+  git_commit: "4b1066cc0fd174adb99b3a708770ce478706fb9a"
   git_remote: "https://github.com/openproblems-bio/task_spatial_perturbation"
 package_config:
   name: "task_spatial_perturbation"
@@ -486,8 +486,7 @@ package_config:
   references:
     doi:
     - "10.1038/s41586-023-06808-9"
-    - "10.1101/2025.05.09.653206"
-    - "10.1101/2025.06.03.657566"
+    - "10.1101/2025.06.23.660674"
     - "10.1016/j.cell.2026.04.049"
     - "10.48550/arXiv.2606.08493"
     - "10.64898/2026.11.04.764463"
