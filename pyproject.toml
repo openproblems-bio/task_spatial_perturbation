@@ -1,0 +1,18 @@
+[project]
+name = "task-spatial-context-transfer"
+version = "0.1.0"
+description = "OpenProblems v2 benchmark task for spatial cell-type context transfer (SCOPE Task 1)"
+requires-python = ">=3.12"
+dependencies = [
+  "anndata==0.13.2",
+  "lamindb==2.12.2",
+  "numpy>=2.0",
+  "pandas>=2.2",
+  "pyarrow>=17.0",
+  "scipy>=1.14",
+  "s3fs>=2024.6",
+  "zarr==3.4.2",
+]
+
+[tool.uv]
+package = false

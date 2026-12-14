@@ -1,49 +1,94 @@
-#TODO: Change to the required and/or optional fields of the anndata
 type: file
-example: "resources_test/task_template/cxg_mouse_pancreas_atlas/train.anndata.zarr"
-label: "Training data"
-summary: "The training data."
+example: "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/train.anndata.zarr"
+label: "Training Tissue Data"
+summary: Leakage-free training tissue with all held-out target, buffered, and unannotated focal cells removed.
+description: |
+  Contains all tissue cells outside the query holdout set `I_train = I \ I_hold(q)`.
+  Specifically, focal cells of `query_cell_type` in `target_context`, unannotated focal cells,
+  and focal cells within the 200 um spatial leakage buffer of `target_context` are physically
+  excluded so methods cannot access target-context focal expression during training or graph construction.
+  Non-focal cell types in `target_context` remain present to define target spatial neighborhoods.
 info:
   format:
     type: anndata_zarr
-    layers: 
+    layers:
       - type: integer
         name: counts
-        description: Raw counts
+        description: Raw non-negative integer counts over modeled genes.
         required: true
       - type: double
         name: normalized
-        description: Normalized counts
+        description: Normalized expression phi = log1p(counts / total * median_total).
         required: true
     obs:
       - type: string
-        name: label
-        description: Ground truth cell type labels
+        name: cell_type
+        description: Harmonized cell-type label.
         required: true
       - type: string
-        name: batch
-        description: Batch information
+        name: context
+        description: Spatial tissue domain or context label ("unannotated" if outside domains).
+        required: true
+      - type: string
+        name: section_id
+        description: Spatial tissue section identifier.
+        required: true
+      - type: string
+        name: subject_id
+        description: Donor, animal, or patient identifier.
+        required: true
+      - type: boolean
+        name: is_source
+        description: True for clean source-context focal cells evaluated in `test`.
+        required: true
+      - type: integer
+        name: n_counts_modeled_genes
+        description: Observed library size summed across modeled genes.
         required: true
     var:
-      - type: boolean
-        name: hvg
-        description: Whether or not the feature is considered to be a 'highly variable gene'
-        required: true
-      - type: double
-        name: hvg_score
-        description: A ranking of the features by hvg.
+      - type: string
+        name: feature_name
+        description: Human-readable gene symbol.
         required: true
     obsm:
       - type: double
-        name: X_pca
-        description: The resulting PCA embedding.
+        name: spatial
+        description: 2D spatial centroid coordinates (x, y) in micrometres within each section.
         required: true
     uns:
       - type: string
         name: dataset_id
-        description: "A unique identifier for the dataset"
+        description: Unique benchmark query dataset identifier (`<study_id>__<query_id>`).
+        required: true
+      - type: string
+        name: study_id
+        description: Parent study identifier.
+        required: true
+      - type: string
+        name: query_id
+        description: Query identifier (`<cell_type>__<source>__<target>`).
+        required: true
+      - type: string
+        name: query_cell_type
+        description: Focal cell type `c*` being transferred.
+        required: true
+      - type: string
+        name: source_context
+        description: Source spatial context `d_src`.
+        required: true
+      - type: string
+        name: target_context
+        description: Target spatial context `d_tgt`.
         required: true
       - type: string
         name: normalization_id
-        description: "Which normalization was used"
+        description: Identifier of the normalization scheme ("log_median").
+        required: true
+      - type: double
+        name: median_total
+        description: Study-wide median count total used in phi normalization.
+        required: true
+      - type: double
+        name: knn8_cap_um
+        description: 99th-percentile 8th-nearest-neighbor distance cap in micrometres.
         required: true

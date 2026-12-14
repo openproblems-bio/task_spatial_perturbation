@@ -1,0 +1,40 @@
+__merge__: ../../api/comp_metric.yaml
+
+name: pearson_delta
+
+info:
+  metrics:
+    - name: pearson_delta
+      label: Split-Control Pearson Delta
+      summary: "Pearson correlation over all genes between predicted context shift and disjoint observed context shift."
+      description: |
+        Split-control Pearson correlation over all modeled genes between `delta_pred = mean(phi_pred(S_2)) - mean(phi(S_2))`
+        and `delta_true = mean(phi(T_A)) - mean(phi(S_1))`. Using disjoint source tile halves (`S_1` vs `S_2`)
+        eliminates shared-control sampling-noise inflation (Nicol et al., 2026). Tissue sections whose mean
+        Spearman-Brown split-half reliability is below 0.8 are excluded. When `delta_pred == 0` (e.g. `no_change`),
+        returns `0.0` (marked TODO for OpenProblems control-scaling review).
+      references:
+        doi:
+          - 10.64898/2026.05.07.723486
+      links:
+        repository: https://github.com/scipy/scipy
+        documentation: https://docs.scipy.org/doc/scipy/reference/stats.html
+      min: -1
+      max: 1
+      maximize: true
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/shared/spatial_context_utils.py
+  - path: /src/shared/evaluation_utils.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, midmem, lowcpu]

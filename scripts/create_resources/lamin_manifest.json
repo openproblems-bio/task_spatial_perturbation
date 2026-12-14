@@ -1,0 +1,45 @@
+{
+  "lamin_instance": "openproblems-bio/openproblems-staging",
+  "run_uid": "Kn94eVd6KkAro0qA",
+  "run_url": "https://lamin.ai/openproblems-bio/openproblems-staging/run/Kn94eVd6KkAro0qA",
+  "artifacts": {
+    "whole_brain_atlas_test": {
+      "uid": "JXXl6AKBD6hBfyaS0000",
+      "key": "hackathon/spatial_perturbation/whole_brain_atlas_test.anndata.zarr",
+      "lamin_uri": "lamin://openproblems-bio/openproblems-staging/artifact/JXXl6AKBD6hBfyaS0000",
+      "shape": [3400, 128],
+      "n_queries": 2
+    },
+    "whole_brain_atlas": {
+      "uid": "wbmorNzHvsq3yUDQ0000",
+      "key": "hackathon/spatial_perturbation/whole_brain_atlas.anndata.zarr",
+      "lamin_uri": "lamin://openproblems-bio/openproblems-staging/artifact/wbmorNzHvsq3yUDQ0000",
+      "shape": [139564, 1120],
+      "n_queries": 10
+    },
+    "ovarian_cancer_xenium": {
+      "uid": "KRRiK6AmEOORuJVW0000",
+      "key": "hackathon/spatial_perturbation/ovarian_cancer_xenium.anndata.zarr",
+      "lamin_uri": "lamin://openproblems-bio/openproblems-staging/artifact/KRRiK6AmEOORuJVW0000",
+      "shape": [363435, 5101],
+      "n_queries": 8
+    },
+    "colorectal_cancer_atlas": {
+      "uid": "4KawUGShluIXdEDl0000",
+      "key": "hackathon/spatial_perturbation/colorectal_cancer_atlas.anndata.zarr",
+      "lamin_uri": "lamin://openproblems-bio/openproblems-staging/artifact/4KawUGShluIXdEDl0000",
+      "shape": [2443310, 2000],
+      "n_queries": 4
+    },
+    "spac_seq": {
+      "uid": "OMolcBz70V1z2Yly0002",
+      "run_uid": "eqM7UlYWMdJD00dm",
+      "key": "hackathon/spatial_perturbation/spac_seq.anndata.zarr",
+      "lamin_uri": "lamin://openproblems-bio/openproblems-staging/artifact/OMolcBz70V1z2Yly0002",
+      "shape": [530001, 2000],
+      "n_queries": 15,
+      "min_reliability": 0.6,
+      "stage1_variant": "v2b_dens_p25"
+    }
+  }
+}

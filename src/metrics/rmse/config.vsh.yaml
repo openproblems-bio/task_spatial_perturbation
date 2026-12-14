@@ -1,0 +1,38 @@
+__merge__: ../../api/comp_metric.yaml
+
+name: rmse
+
+info:
+  metrics:
+    - name: rmse
+      label: Root Mean Squared Error
+      summary: "Root mean squared error over all modeled genes between predicted and observed population-mean expression profiles."
+      description: |
+        Root mean squared error `sqrt(1/G * ||mean(phi_pred(S_2)) - mean(phi(T_A))||_2^2)` over all modeled genes
+        in normalized `phi` space (predictions clipped at 0), averaged over 5 spatial-tile split repeats
+        x 2 orientations, 3 anchor draws, and tissue sections.
+      references:
+        doi:
+          - 10.1038/s41592-023-02144-y
+      links:
+        repository: https://github.com/numpy/numpy
+        documentation: https://numpy.org/doc/stable/
+      min: 0
+      max: "+.inf"
+      maximize: false
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/shared/spatial_context_utils.py
+  - path: /src/shared/evaluation_utils.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, midmem, lowcpu]

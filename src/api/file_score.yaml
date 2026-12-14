@@ -1,14 +1,14 @@
 type: file
-example: "resources_test/task_template/cxg_mouse_pancreas_atlas/score.json"
+example: "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/score.json"
 label: Score
-summary: "File indicating the score of a metric."
+summary: "JSON file recording one or more metric scores for a prediction."
 info:
   format:
     type: json
     keys:
       - type: string
         name: dataset_id
-        description: "A unique identifier for the dataset"
+        description: "A unique identifier for the query dataset"
         required: true
       - type: string
         name: normalization_id

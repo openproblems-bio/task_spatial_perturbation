@@ -3,14 +3,14 @@ info:
   type: control_method
   type_info:
     label: Control Method
-    summary: Quality control methods for verifying the pipeline.
+    summary: Positive and negative control methods for spatial context transfer.
     description: |
-      This folder contains control components for the task. 
-      These components have the same interface as the regular methods
-      but also receive the solution object as input. It serves as a
-      starting point to test the relative accuracy of new methods in
-      the task, and also as a quality control for the metrics defined
-      in the task.
+      Control components that establish empirical upper (`technical_duplicate`) and provisional
+      lower (`no_change`) bounds for metric scaling and pipeline quality control.
+      # TODO(lower-bound-control): Decide with OpenProblems team whether `no_change` (currently used
+      # here with pearson_delta=0 when delta_pred=0) should remain in `control_methods/` or move to
+      # `methods/` alongside a weaker random/permuted floor so overshooting methods (e.g. SpatialProp)
+      # stay inside [0, 1] scaled range.
 arguments:
   - name: --input_train
     __merge__: file_train.yaml
@@ -33,5 +33,5 @@ test_resources:
     path: /common/component_tests/run_and_check_output.py
   - type: python_script
     path: /common/component_tests/check_config.py
-  - path: /resources_test/task_template/cxg_mouse_pancreas_atlas
-    dest: resources_test/task_template/cxg_mouse_pancreas_atlas
+  - path: /resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex
+    dest: resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex

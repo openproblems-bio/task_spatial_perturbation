@@ -3,6 +3,9 @@
 /work
 /.nextflow*
 /target
+/.venv
+__pycache__/
+*.py[cod]
 
 .DS_Store
 /output

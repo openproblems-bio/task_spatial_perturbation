@@ -4,11 +4,11 @@
 # ///
 """Make the datasets of the task from the common datasets, on de.NBI.
 
-Finds the latest version of every common dataset (`scrnaseq/<id>/dataset.anndata.zarr`) in the
-instance and launches the `process_datasets` workflow of the given revision on each of them,
-as a run of its own so LaminDB links each task dataset to the one common dataset it came from.
-The task datasets are published to `task_template/datasets/<version>/<id>/`, where the version
-is `vMAJOR.MINOR` for a release and `dev` otherwise.
+Finds the latest version of every common dataset (`hackathon/spatial_perturbation/<id>.anndata.zarr`)
+used by this task in the instance and launches the `process_datasets` workflow of the given revision
+on each of them, as a run of its own so LaminDB links each task dataset to the one common dataset
+it came from. The task datasets are published to `task_spatial_perturbation/datasets/<version>/<id>/`,
+where the version is `vMAJOR.MINOR` for a release and `dev` otherwise.
 
 Run from the root of the repository:
 
@@ -18,7 +18,6 @@ Once the runs have finished, group the task datasets in a collection with
 `scripts/create_resources/collect_datasets.py`.
 """
 
-import re
 import sys
 
 import lamindb as ln
@@ -26,8 +25,14 @@ import lamindb as ln
 sys.path.insert(0, "common/helper_functions")
 import lamin_helpers as helpers  # noqa: E402
 
-# the common datasets this task uses
-COMMON_DATASET = r"scrnaseq/(?P<id>.+)/dataset\.anndata\.zarr"
+# the common datasets this task uses under `hackathon/spatial_perturbation/<id>.anndata.zarr`
+COMMON_DATASET_IDS = (
+  "whole_brain_atlas",
+  "ovarian_cancer_xenium",
+  "colorectal_cancer_atlas",
+  "spac_seq",
+)
+COMMON_KEY_PREFIX = "hackathon/spatial_perturbation"
 
 
 def main():
@@ -38,17 +43,20 @@ def main():
   helpers.connect(args.instance)
   revision = helpers.checkout(args.revision)
 
-  datasets = {
-    re.fullmatch(COMMON_DATASET, artifact.key)["id"]: helpers.artifact_uri(artifact)
-    for artifact in ln.Artifact.filter(key__startswith="scrnaseq/", key__endswith="/dataset.anndata.zarr", is_latest=True)
-  }
+  datasets = {}
+  for dataset_id in COMMON_DATASET_IDS:
+    key = f"{COMMON_KEY_PREFIX}/{dataset_id}.anndata.zarr"
+    artifact = ln.Artifact.filter(key=key, is_latest=True).order_by("-created_at").first()
+    if artifact is not None:
+      datasets[dataset_id] = helpers.artifact_uri(artifact)
+
   if args.ids:
     unknown = set(args.ids) - set(datasets)
     if unknown:
       raise SystemExit(f"Unknown dataset ids: {', '.join(sorted(unknown))}")
     datasets = {id: datasets[id] for id in args.ids}
   if not datasets:
-    raise SystemExit(f"No common datasets in {helpers.INSTANCE}")
+    raise SystemExit(f"No common datasets under {COMMON_KEY_PREFIX}/ in {helpers.INSTANCE}")
 
   prefix = f"{helpers.TASK}/datasets/{revision.dataset_version}"
   for id, uri in sorted(datasets.items()):
