@@ -1,0 +1,654 @@
+name: "technical_duplicate"
+namespace: "control_methods"
+version: "build_main"
+argument_groups:
+- name: "Arguments"
+  arguments:
+  - type: "file"
+    name: "--input_train"
+    label: "Training Tissue Data"
+    summary: "Leakage-free training tissue with all held-out target, buffered, and\
+      \ unannotated focal cells removed."
+    description: "Contains all tissue cells outside the query holdout set `I_train\
+      \ = I \\ I_hold(q)`.\nSpecifically, focal cells of `query_cell_type` in `target_context`,\
+      \ unannotated focal cells,\nand focal cells within the 200 um spatial leakage\
+      \ buffer of `target_context` are physically\nexcluded so methods cannot access\
+      \ target-context focal expression during training or graph construction.\nNon-focal\
+      \ cell types in `target_context` remain present to define target spatial neighborhoods.\n"
+    info:
+      format:
+        type: "anndata_zarr"
+        layers:
+        - type: "integer"
+          name: "counts"
+          description: "Raw non-negative integer counts over modeled genes."
+          required: true
+        - type: "double"
+          name: "normalized"
+          description: "Normalized expression phi = log1p(counts / total * median_total)."
+          required: true
+        obs:
+        - type: "string"
+          name: "cell_type"
+          description: "Harmonized cell-type label."
+          required: true
+        - type: "string"
+          name: "context"
+          description: "Spatial tissue domain or context label (\"unannotated\" if\
+            \ outside domains)."
+          required: true
+        - type: "string"
+          name: "section_id"
+          description: "Spatial tissue section identifier."
+          required: true
+        - type: "string"
+          name: "subject_id"
+          description: "Donor, animal, or patient identifier."
+          required: true
+        - type: "boolean"
+          name: "is_source"
+          description: "True for clean source-context focal cells evaluated in `test`."
+          required: true
+        - type: "integer"
+          name: "n_counts_modeled_genes"
+          description: "Observed library size summed across modeled genes."
+          required: true
+        var:
+        - type: "string"
+          name: "feature_name"
+          description: "Human-readable gene symbol."
+          required: true
+        obsm:
+        - type: "double"
+          name: "spatial"
+          description: "2D spatial centroid coordinates (x, y) in micrometres within\
+            \ each section."
+          required: true
+        uns:
+        - type: "string"
+          name: "dataset_id"
+          description: "Unique benchmark query dataset identifier (`<study_id>__<query_id>`)."
+          required: true
+        - type: "string"
+          name: "study_id"
+          description: "Parent study identifier."
+          required: true
+        - type: "string"
+          name: "query_id"
+          description: "Query identifier (`<cell_type>__<source>__<target>`)."
+          required: true
+        - type: "string"
+          name: "query_cell_type"
+          description: "Focal cell type `c*` being transferred."
+          required: true
+        - type: "string"
+          name: "source_context"
+          description: "Source spatial context `d_src`."
+          required: true
+        - type: "string"
+          name: "target_context"
+          description: "Target spatial context `d_tgt`."
+          required: true
+        - type: "string"
+          name: "normalization_id"
+          description: "Identifier of the normalization scheme (\"log_median\")."
+          required: true
+        - type: "double"
+          name: "median_total"
+          description: "Study-wide median count total used in phi normalization."
+          required: true
+        - type: "double"
+          name: "knn8_cap_um"
+          description: "99th-percentile 8th-nearest-neighbor distance cap in micrometres."
+          required: true
+    example:
+    - "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/train.anndata.zarr"
+    must_exist: true
+    create_parent: true
+    required: true
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "file"
+    name: "--input_test"
+    label: "Counterfactual Context-Transfer Queries"
+    summary: "Stacked (source_cell, anchor_draw) query instances with target anchor\
+      \ coordinates and zero target expression."
+    description: "Contains `N_DRAWS * |I_src|` rows (3 anchor draws stacked per clean\
+      \ source cell).\nEach row provides the source cell's observed `counts` and `normalized`\
+      \ expression (phi),\nits `section_id`, `source_cell_id` (matching `train.obs_names`),\
+      \ `draw` index (0, 1, 2),\nits original source coordinate (`obsm['spatial_source']`),\
+      \ and the assigned target anchor\ncoordinate (`obsm['spatial']`) in the same\
+      \ tissue section.\nUnder the `refill` rule, methods construct neighborhoods\
+      \ around `obsm['spatial']` (and, where\nneeded, `obsm['spatial_source']`) from\
+      \ non-`query_cell_type` cells in `train` within the same `section_id`.\n"
+    info:
+      format:
+        type: "anndata_zarr"
+        layers:
+        - type: "integer"
+          name: "counts"
+          description: "Source cell raw integer counts over modeled genes."
+          required: true
+        - type: "double"
+          name: "normalized"
+          description: "Source cell normalized expression phi = log1p(counts / total\
+            \ * median_total)."
+          required: true
+        obs:
+        - type: "string"
+          name: "source_cell_id"
+          description: "Cell identifier in `train.obs_names` from which this query\
+            \ originates."
+          required: true
+        - type: "integer"
+          name: "draw"
+          description: "Anchor draw index (0, 1, or 2)."
+          required: true
+        - type: "string"
+          name: "section_id"
+          description: "Tissue section containing both the source cell and the target\
+            \ anchor."
+          required: true
+        - type: "string"
+          name: "cell_type"
+          description: "Focal cell type `c*`."
+          required: true
+        - type: "integer"
+          name: "n_counts_modeled_genes"
+          description: "Source cell observed library size over modeled genes."
+          required: true
+        var:
+        - type: "string"
+          name: "feature_name"
+          description: "Human-readable gene symbol."
+          required: true
+        obsm:
+        - type: "double"
+          name: "spatial"
+          description: "Target anchor 2D coordinates (x, y) in micrometres within\
+            \ `section_id`."
+          required: true
+        - type: "double"
+          name: "spatial_source"
+          description: "Original source cell 2D coordinates (x, y) in micrometres\
+            \ within `section_id`."
+          required: true
+        uns:
+        - type: "string"
+          name: "dataset_id"
+          description: "Unique benchmark query dataset identifier (`<study_id>__<query_id>`)."
+          required: true
+        - type: "string"
+          name: "study_id"
+          description: "Parent study identifier."
+          required: true
+        - type: "string"
+          name: "query_id"
+          description: "Query identifier (`<cell_type>__<source>__<target>`)."
+          required: true
+        - type: "string"
+          name: "query_cell_type"
+          description: "Focal cell type `c*` being transferred."
+          required: true
+        - type: "string"
+          name: "source_context"
+          description: "Source spatial context `d_src`."
+          required: true
+        - type: "string"
+          name: "target_context"
+          description: "Target spatial context `d_tgt`."
+          required: true
+        - type: "string"
+          name: "normalization_id"
+          description: "Identifier of the normalization scheme (\"log_median\")."
+          required: true
+        - type: "double"
+          name: "median_total"
+          description: "Study-wide median count total used in phi normalization."
+          required: true
+        - type: "integer"
+          name: "n_draws"
+          description: "Number of anchor draws stacked per source cell (3)."
+          required: true
+    example:
+    - "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/test.anndata.zarr"
+    must_exist: true
+    create_parent: true
+    required: true
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "file"
+    name: "--input_solution"
+    label: "Ground-Truth Solution and Spatial Tile Splits"
+    summary: "Held-out target cells, clean source cells, frozen PCA-50, and spatial\
+      \ tile splits for evaluation."
+    description: "Contains the union of clean source focal cells (`population == 'source'`)\
+      \ and held-out\ntarget-context focal cells (`population == 'target'`), together\
+      \ with their normalized expression\n`layers['normalized']` (phi), the frozen\
+      \ 50-component evaluation PCA (`var['pca50_mean']`,\n`varm['pca50_components']`),\
+      \ and the deterministic spatial-tile A/B split assignments\n(`obsm['split_halves']`\
+      \ and `uns['split_kinds_json']`, 400 um tiles by default or `uns['split_tile_um']`)\n\
+      across 5 repeats and 2 orientations.\n"
+    info:
+      format:
+        type: "anndata_zarr"
+        layers:
+        - type: "integer"
+          name: "counts"
+          description: "Raw integer counts of source and target focal cells."
+          required: true
+        - type: "double"
+          name: "normalized"
+          description: "Normalized expression phi = log1p(counts / total * median_total)."
+          required: true
+        obs:
+        - type: "string"
+          name: "population"
+          description: "Role in evaluation (\"source\" for clean source focal cells,\
+            \ \"target\" for target ground truth)."
+          required: true
+        - type: "string"
+          name: "section_id"
+          description: "Spatial tissue section identifier."
+          required: true
+        - type: "string"
+          name: "cell_type"
+          description: "Focal cell type `c*`."
+          required: true
+        - type: "string"
+          name: "context"
+          description: "Spatial context (`source_context` or `target_context`)."
+          required: true
+        var:
+        - type: "string"
+          name: "feature_name"
+          description: "Human-readable gene symbol."
+          required: true
+        - type: "double"
+          name: "pca50_mean"
+          description: "Per-gene mean of phi for the frozen 50-component evaluation\
+            \ PCA."
+          required: true
+        obsm:
+        - type: "double"
+          name: "spatial"
+          description: "2D spatial centroid coordinates (x, y) in micrometres."
+          required: true
+        - type: "integer"
+          name: "split_halves"
+          description: "Int8 matrix (n_obs x n_repeats) giving tile half assignment\
+            \ (0=A, 1=B, -1=unsplit)."
+          required: true
+        varm:
+        - type: "double"
+          name: "pca50_components"
+          description: "Loading matrix (n_genes x n_components) of the frozen 50-component\
+            \ PCA."
+          required: true
+        uns:
+        - type: "string"
+          name: "dataset_id"
+          description: "Unique benchmark query dataset identifier (`<study_id>__<query_id>`)."
+          required: true
+        - type: "string"
+          name: "dataset_name"
+          description: "Human-readable name for this query dataset."
+          required: true
+        - type: "string"
+          name: "dataset_url"
+          description: "Link to the original source of the dataset."
+          required: false
+        - type: "string"
+          name: "dataset_reference"
+          description: "DOI or BibTeX reference of the original dataset publication."
+          required: false
+          multiple: true
+        - type: "string"
+          name: "dataset_summary"
+          description: "Short description of the query dataset."
+          required: true
+        - type: "string"
+          name: "dataset_description"
+          description: "Detailed description of the query dataset."
+          required: true
+        - type: "string"
+          name: "dataset_organism"
+          description: "Organism identifier."
+          required: false
+        - type: "string"
+          name: "normalization_id"
+          description: "Identifier of the normalization scheme (\"log_median\")."
+          required: true
+        - type: "double"
+          name: "median_total"
+          description: "Study-wide median count total used in phi normalization."
+          required: true
+        - type: "string"
+          name: "study_id"
+          description: "Parent study identifier."
+          required: true
+        - type: "string"
+          name: "query_id"
+          description: "Query identifier (`<cell_type>__<source>__<target>`)."
+          required: true
+        - type: "string"
+          name: "query_cell_type"
+          description: "Focal cell type `c*` being transferred."
+          required: false
+        - type: "string"
+          name: "source_context"
+          description: "Source spatial context `d_src`."
+          required: false
+        - type: "string"
+          name: "target_context"
+          description: "Target spatial context `d_tgt`."
+          required: false
+        - type: "integer"
+          name: "n_draws"
+          description: "Number of anchor draws stacked in `test` (3)."
+          required: true
+        - type: "integer"
+          name: "n_repeats"
+          description: "Number of spatial-tile split repeats (5)."
+          required: true
+        - type: "string"
+          name: "split_kinds_json"
+          description: "JSON mapping `(section_id, repeat, population)` to split type\
+            \ (\"tile\", \"cell\", or \"none\")."
+          required: true
+        - type: "double"
+          name: "split_tile_um"
+          description: "Spatial-tile side length in micrometres used for evaluation\
+            \ A/B splits (defaults to 400.0; 75.0 on `spac_seq`)."
+          required: false
+        - type: "integer"
+          name: "min_tiles_per_half"
+          description: "Minimum occupied spatial tiles required in each split half\
+            \ (defaults to 4; 2 on `spac_seq`)."
+          required: false
+        - type: "integer"
+          name: "min_cells_per_half"
+          description: "Minimum cells required in each split half (defaults to 50)."
+          required: false
+        - type: "double"
+          name: "min_reliability"
+          description: "Section-level Spearman-Brown split-half reliability threshold\
+            \ gating `pearson_delta` (defaults to 0.8; 0.6 on `spac_seq`)."
+          required: false
+    example:
+    - "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr"
+    must_exist: true
+    create_parent: true
+    required: true
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "file"
+    name: "--output"
+    label: "Predicted Target Expression"
+    summary: "Predicted target-context expression profiles in normalized phi space\
+      \ for each row of `test`."
+    description: "Predicted gene expression matrix in `layers['prediction']` matching\
+      \ the row order and genes of `test`\n(`3 * |I_src|` rows x `n_genes` genes),\
+      \ expressed in the study's normalized phi space\n`log1p(counts / total * median_total)`.\
+      \ Methods with a count likelihood draw counts at the\nsource cell's observed\
+      \ library size (`test.obs['n_counts_modeled_genes']`) and transform to phi\n\
+      before writing `layers['prediction']`. Metrics clip negative entries at 0.\n"
+    info:
+      format:
+        type: "anndata_zarr"
+        layers:
+        - type: "double"
+          name: "prediction"
+          description: "Predicted expression in phi space for each `(source_cell,\
+            \ draw)` row of `test`."
+          required: true
+        obs:
+        - type: "string"
+          name: "source_cell_id"
+          description: "Source cell identifier matching `test.obs['source_cell_id']`."
+          required: true
+        - type: "integer"
+          name: "draw"
+          description: "Anchor draw index matching `test.obs['draw']`."
+          required: true
+        uns:
+        - type: "string"
+          name: "dataset_id"
+          description: "Unique benchmark query dataset identifier (`<study_id>__<query_id>`)."
+          required: true
+        - type: "string"
+          name: "normalization_id"
+          description: "Identifier of the normalization scheme (\"log_median\")."
+          required: true
+        - type: "string"
+          name: "method_id"
+          description: "Unique identifier for the method."
+          required: true
+    example:
+    - "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/prediction.anndata.zarr"
+    must_exist: true
+    create_parent: true
+    required: true
+    direction: "output"
+    multiple: false
+    multiple_sep: ";"
+resources:
+- type: "python_script"
+  path: "script.py"
+  is_executable: true
+- type: "file"
+  path: "spatial_context_utils.py"
+- type: "file"
+  path: "evaluation_utils.py"
+label: "Technical Duplicate"
+summary: "Positive control setting the empirical upper bound by scoring disjoint target-context\
+  \ tile halves T_B against T_A."
+description: "Positive control representing an independent spatial sample of the observed\
+  \ target population.\nFor each evaluation orientation (`S_2` evaluated against ground-truth\
+  \ target half `T_A`),\n`technical_duplicate` scores the disjoint target tile half\
+  \ `T_B` from `input_solution`, marking\nthe best score attainable given biological\
+  \ variation and sampling noise within `target_context`.\n"
+test_resources:
+- type: "python_script"
+  path: "run_and_check_output.py"
+  is_executable: true
+- type: "python_script"
+  path: "check_config.py"
+  is_executable: true
+- type: "file"
+  path: "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex"
+  dest: "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex"
+info:
+  input_layer: "normalized"
+  type: "control_method"
+  type_info:
+    label: "Control Method"
+    summary: "Positive and negative control methods for spatial context transfer."
+    description: "Control components that establish empirical upper (`technical_duplicate`)\
+      \ and provisional\nlower (`no_change`) bounds for metric scaling and pipeline\
+      \ quality control.\n# TODO(lower-bound-control): Decide with OpenProblems team\
+      \ whether `no_change` (currently used\n# here with pearson_delta=0 when delta_pred=0)\
+      \ should remain in `control_methods/` or move to\n# `methods/` alongside a weaker\
+      \ random/permuted floor so overshooting methods (e.g. SpatialProp)\n# stay inside\
+      \ [0, 1] scaled range.\n"
+status: "enabled"
+scope:
+  image: "public"
+  target: "public"
+repositories:
+- type: "github"
+  name: "openproblems"
+  repo: "openproblems-bio/openproblems"
+  tag: "build/main"
+license: "MIT"
+links:
+  repository: "https://github.com/openproblems-bio/task_spatial_perturbation"
+  docker_registry: "ghcr.io"
+runners:
+- type: "executable"
+  id: "executable"
+  docker_setup_strategy: "ifneedbepullelsecachedbuild"
+- type: "nextflow"
+  id: "nextflow"
+  directives:
+    label:
+    - "lowtime"
+    - "lowmem"
+    - "lowcpu"
+    tag: "$id"
+  auto:
+    simplifyInput: true
+    simplifyOutput: false
+    transcript: false
+    publish: false
+  config:
+    labels:
+      lowmem: "memory = 20.Gb"
+      midmem: "memory = 50.Gb"
+      highmem: "memory = 100.Gb"
+      lowcpu: "cpus = 5"
+      midcpu: "cpus = 15"
+      highcpu: "cpus = 30"
+      lowtime: "time = 1.h"
+      midtime: "time = 4.h"
+      hightime: "time = 8.h"
+      veryhightime: "time = 24.h"
+  debug: false
+  container: "docker"
+engines:
+- type: "docker"
+  id: "docker"
+  image: "openproblems/base_python:1"
+  namespace_separator: "/"
+  setup:
+  - type: "docker"
+    env:
+    - "ANNDATA_AUTO_SHARD_ZARR_V3=1"
+    - "OMP_NUM_THREADS=4"
+    - "OPENBLAS_NUM_THREADS=4"
+    - "MKL_NUM_THREADS=4"
+    - "NUMBA_NUM_THREADS=4"
+  entrypoint: []
+  cmd: null
+build_info:
+  config: "src/control_methods/technical_duplicate/config.vsh.yaml"
+  runner: "nextflow"
+  engine: "docker"
+  output: "target/nextflow/control_methods/technical_duplicate"
+  executable: "target/nextflow/control_methods/technical_duplicate/main.nf"
+  viash_version: "0.9.7"
+  git_commit: "50d933c114e1363da310dc6e5e2e14ca6ceabd0d"
+  git_remote: "https://github.com/openproblems-bio/task_spatial_perturbation"
+package_config:
+  name: "task_spatial_perturbation"
+  version: "build_main"
+  label: "Spatial Context Transfer"
+  summary: "Predict how cells of a focal cell type change gene expression when transferred\
+    \ into a held-out spatial tissue context."
+  description: "Spatial context transfer asks how cells of a given cell type `c*`\
+    \ observed in a source tissue\ncontext `d_src` change their gene expression when\
+    \ placed into spatial neighborhoods of a target\ncontext `d_tgt` in which `c*`\
+    \ was held out during model fitting.\n\nFor each query `q = (c*, d_src, d_tgt)`,\
+    \ focal `c*` cells in `d_tgt`, unannotated `c*` cells, and\n`c*` cells within\
+    \ a 200 um spatial buffer around `d_tgt` are withheld from training (`I_train\
+    \ = I \\ I_hold`)\nso no target-context focal expression can leak into training\
+    \ graphs or objectives, while non-focal\ncell types in `d_tgt` remain available\
+    \ to define the target microenvironment. At inference time,\neach clean source\
+    \ cell receives 3 deterministically sampled eligible target anchor locations in\
+    \ the\nsame tissue section (without target expression) under the `refill` neighborhood\
+    \ rule, and methods\npredict population-level expression in normalized `phi` space\
+    \ (`log1p` scaled to the study median total).\n\nPredictions are evaluated at\
+    \ the population level across 5 repeated spatial-tile A/B splits\n(400 um tiles\
+    \ on observational atlases; 75 um micro-tiles on `spac_seq`) in both orientations\n\
+    (10 evaluations per section), using Székely-Rizzo energy distance in a frozen\
+    \ 50-component PCA\nof `phi`, all-gene root mean squared error (RMSE), and split-control\
+    \ Pearson Delta (with a\nsection split-half reliability gate of 0.8 on observational\
+    \ atlases and 0.6 on `spac_seq`),\nbracketed by an empirical `technical_duplicate`\
+    \ upper bound and a provisional `no_change` lower\nbound (see `control_methods/no_change`\
+    \ for its open calibration question).\n"
+  info:
+    image: "thumbnail.svg"
+    readme:
+      after_description: "### LaminDB Datasets (`openproblems-bio/openproblems-staging`)\n\
+        \nAll Common Datasets are stored as sharded AnnData Zarr v3 artifacts (`ANNDATA_AUTO_SHARD_ZARR_V3=1`)\
+        \ under `hackathon/spatial_perturbation/` (provenance runs `Kn94eVd6KkAro0qA`,\
+        \ `eqM7UlYWMdJD00dm`, and `xuos86l3zdRHM66E`, generated by `scripts/create_resources/prepare_and_upload_lamin.py`\
+        \ and `scripts/create_test_resources/whole_brain_atlas_test.py`):\n\n| Dataset\
+        \ ID | LaminDB UID | Key | Shape (`cells x genes`) | Queries |\n|---|---|---|---:|---:|\n\
+        | `whole_brain_atlas_test` | `JXXl6AKBD6hBfyaS0000` | `hackathon/spatial_perturbation/whole_brain_atlas_test.anndata.zarr`\
+        \ | `3,400 x 128` | 2 (CI / unit test) |\n| `whole_brain_atlas` | `wbmorNzHvsq3yUDQ0000`\
+        \ | `hackathon/spatial_perturbation/whole_brain_atlas.anndata.zarr` | `139,564\
+        \ x 1,120` | 10 |\n| `ovarian_cancer_xenium` | `KRRiK6AmEOORuJVW0000` | `hackathon/spatial_perturbation/ovarian_cancer_xenium.anndata.zarr`\
+        \ | `363,435 x 5,101` | 8 |\n| `colorectal_cancer_atlas` | `4KawUGShluIXdEDl0000`\
+        \ | `hackathon/spatial_perturbation/colorectal_cancer_atlas.anndata.zarr`\
+        \ | `2,443,310 x 2,000` | 4 |\n| `spac_seq` | `OMolcBz70V1z2Yly0002` | `hackathon/spatial_perturbation/spac_seq.anndata.zarr`\
+        \ | `530,001 x 2,000` | 15 (CRISPR bystander PoC) |\n"
+      after_api: "## Quickstart\n\nOn **Apple Silicon Macs** (OrbStack / Docker Desktop),\
+        \ export `DOCKER_DEFAULT_PLATFORM=linux/amd64` when invoking `viash` directly\
+        \ (the helper scripts under `scripts/run_benchmark/` set this automatically):\n\
+        \n```bash\n./scripts/sync_resources.sh\nDOCKER_DEFAULT_PLATFORM=linux/amd64\
+        \ viash ns build --parallel --setup cachedbuild\nDOCKER_DEFAULT_PLATFORM=linux/amd64\
+        \ viash ns test --parallel\nscripts/run_benchmark/run_test_local.sh\n```\n\
+        \nOn **Linux hosts with Docker + NVIDIA Container Toolkit**, `run_test_local.sh`\
+        \ and `run_full_local.sh` automatically select `scripts/run_benchmark/docker_gpu.config`:\n\
+        \n```bash\n./scripts/sync_resources.sh\n./scripts/project/build_all_docker_containers.sh\n\
+        ./scripts/project/test_all_components.sh\n./scripts/run_benchmark/run_test_local.sh\n\
+        ```\n"
+    test_resources:
+    - path: "lamin://openproblems-bio/openproblems-staging/artifact/JXXl6AKBD6hBfyaS0000"
+      dest: "resources_test/common/whole_brain_atlas_test/dataset.anndata.zarr"
+    - path: "lamin://openproblems-bio/openproblems-staging/collection/fafmBVwVizYBcjlA0000"
+      dest: "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex"
+      strip_prefix: "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/"
+  repositories:
+  - type: "github"
+    name: "openproblems"
+    repo: "openproblems-bio/openproblems"
+    tag: "build/main"
+  viash_version: "0.9.7"
+  source: "src"
+  target: "target"
+  config_mods:
+  - ".runners[.type == \"nextflow\"].config.labels := { lowmem : \"memory = 20.Gb\"\
+    , midmem : \"memory = 50.Gb\", highmem : \"memory = 100.Gb\", lowcpu : \"cpus\
+    \ = 5\", midcpu : \"cpus = 15\", highcpu : \"cpus = 30\", lowtime : \"time = 1.h\"\
+    , midtime : \"time = 4.h\", hightime : \"time = 8.h\", veryhightime : \"time =\
+    \ 24.h\" }\n.engines[.type == \"docker\"].setup += { type: \"docker\", env: [\"\
+    ANNDATA_AUTO_SHARD_ZARR_V3=1\", \"OMP_NUM_THREADS=4\", \"OPENBLAS_NUM_THREADS=4\"\
+    , \"MKL_NUM_THREADS=4\", \"NUMBA_NUM_THREADS=4\"] }\n"
+  authors:
+  - name: "Philipp Sven Lars Schäfer"
+    roles:
+    - "author"
+    - "maintainer"
+    info:
+      github: "psl-schaefer"
+      email: "philipp.schaefer@uni-heidelberg.de"
+  keywords:
+  - "single-cell"
+  - "spatial-transcriptomics"
+  - "context-transfer"
+  - "niche-response"
+  - "counterfactual"
+  - "perturbation"
+  - "openproblems"
+  - "benchmark"
+  license: "MIT"
+  organization: "openproblems-bio"
+  references:
+    doi:
+    - "10.1038/s41586-023-06808-9"
+    - "10.1101/2025.05.09.653206"
+    - "10.1101/2025.06.03.657566"
+    - "10.1016/j.cell.2026.04.049"
+    - "10.48550/arXiv.2606.08493"
+    - "10.64898/2026.11.04.764463"
+    - "10.48550/arXiv.2602.11139"
+    - "10.64898/2026.06.28.735106"
+  links:
+    repository: "https://github.com/openproblems-bio/task_spatial_perturbation"
+    docker_registry: "ghcr.io"
+    issue_tracker: "https://github.com/openproblems-bio/task_spatial_perturbation/issues"

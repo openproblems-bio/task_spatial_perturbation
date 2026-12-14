@@ -1,0 +1,29 @@
+__merge__: ../../api/comp_control_method.yaml
+
+name: technical_duplicate
+label: Technical Duplicate
+summary: "Positive control setting the empirical upper bound by scoring disjoint target-context tile halves T_B against T_A."
+description: |
+  Positive control representing an independent spatial sample of the observed target population.
+  For each evaluation orientation (`S_2` evaluated against ground-truth target half `T_A`),
+  `technical_duplicate` scores the disjoint target tile half `T_B` from `input_solution`, marking
+  the best score attainable given biological variation and sampling noise within `target_context`.
+
+info:
+  input_layer: normalized
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/shared/spatial_context_utils.py
+  - path: /src/shared/evaluation_utils.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

@@ -1,74 +1,149 @@
-#TODO: Change to the required and/or optional fields of the anndata
 type: file
-example: "resources_test/task_template/cxg_mouse_pancreas_atlas/solution.anndata.zarr"
-label: "Solution"
-summary: "The solution for the test data"
+example: "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr"
+label: "Ground-Truth Solution and Spatial Tile Splits"
+summary: Held-out target cells, clean source cells, frozen PCA-50, and spatial tile splits for evaluation.
+description: |
+  Contains the union of clean source focal cells (`population == 'source'`) and held-out
+  target-context focal cells (`population == 'target'`), together with their normalized expression
+  `layers['normalized']` (phi), the frozen 50-component evaluation PCA (`var['pca50_mean']`,
+  `varm['pca50_components']`), and the deterministic spatial-tile A/B split assignments
+  (`obsm['split_halves']` and `uns['split_kinds_json']`, 400 um tiles by default or `uns['split_tile_um']`)
+  across 5 repeats and 2 orientations.
 info:
   format:
     type: anndata_zarr
-    layers: 
+    layers:
       - type: integer
         name: counts
-        description: Raw counts
+        description: Raw integer counts of source and target focal cells.
         required: true
       - type: double
         name: normalized
-        description: Normalized counts
+        description: Normalized expression phi = log1p(counts / total * median_total).
         required: true
     obs:
       - type: string
-        name: label
-        description: Ground truth cell type labels
+        name: population
+        description: Role in evaluation ("source" for clean source focal cells, "target" for target ground truth).
         required: true
       - type: string
-        name: batch
-        description: Batch information
+        name: section_id
+        description: Spatial tissue section identifier.
+        required: true
+      - type: string
+        name: cell_type
+        description: Focal cell type `c*`.
+        required: true
+      - type: string
+        name: context
+        description: Spatial context (`source_context` or `target_context`).
         required: true
     var:
-      - type: boolean
-        name: hvg
-        description: Whether or not the feature is considered to be a 'highly variable gene'
+      - type: string
+        name: feature_name
+        description: Human-readable gene symbol.
         required: true
       - type: double
-        name: hvg_score
-        description: A ranking of the features by hvg.
+        name: pca50_mean
+        description: Per-gene mean of phi for the frozen 50-component evaluation PCA.
         required: true
     obsm:
       - type: double
-        name: X_pca
-        description: The resulting PCA embedding.
+        name: spatial
+        description: 2D spatial centroid coordinates (x, y) in micrometres.
+        required: true
+      - type: integer
+        name: split_halves
+        description: Int8 matrix (n_obs x n_repeats) giving tile half assignment (0=A, 1=B, -1=unsplit).
+        required: true
+    varm:
+      - type: double
+        name: pca50_components
+        description: Loading matrix (n_genes x n_components) of the frozen 50-component PCA.
         required: true
     uns:
       - type: string
         name: dataset_id
-        description: "A unique identifier for the dataset"
+        description: Unique benchmark query dataset identifier (`<study_id>__<query_id>`).
         required: true
-      - name: dataset_name
-        type: string
-        description: Nicely formatted name.
+      - type: string
+        name: dataset_name
+        description: Human-readable name for this query dataset.
         required: true
       - type: string
         name: dataset_url
         description: Link to the original source of the dataset.
         required: false
-      - name: dataset_reference
-        type: string
-        description: Bibtex reference of the paper in which the dataset was published.
+      - type: string
+        name: dataset_reference
+        description: DOI or BibTeX reference of the original dataset publication.
         required: false
         multiple: true
-      - name: dataset_summary
-        type: string
-        description: Short description of the dataset.
+      - type: string
+        name: dataset_summary
+        description: Short description of the query dataset.
         required: true
-      - name: dataset_description
-        type: string
-        description: Long description of the dataset.
+      - type: string
+        name: dataset_description
+        description: Detailed description of the query dataset.
         required: true
-      - name: dataset_organism
-        type: string
-        description: The organism of the sample in the dataset.
+      - type: string
+        name: dataset_organism
+        description: Organism identifier.
         required: false
       - type: string
         name: normalization_id
-        description: "Which normalization was used"
+        description: Identifier of the normalization scheme ("log_median").
         required: true
+      - type: double
+        name: median_total
+        description: Study-wide median count total used in phi normalization.
+        required: true
+      - type: string
+        name: study_id
+        description: Parent study identifier.
+        required: true
+      - type: string
+        name: query_id
+        description: Query identifier (`<cell_type>__<source>__<target>`).
+        required: true
+      - type: string
+        name: query_cell_type
+        description: Focal cell type `c*` being transferred.
+        required: false
+      - type: string
+        name: source_context
+        description: Source spatial context `d_src`.
+        required: false
+      - type: string
+        name: target_context
+        description: Target spatial context `d_tgt`.
+        required: false
+      - type: integer
+        name: n_draws
+        description: Number of anchor draws stacked in `test` (3).
+        required: true
+      - type: integer
+        name: n_repeats
+        description: Number of spatial-tile split repeats (5).
+        required: true
+      - type: string
+        name: split_kinds_json
+        description: JSON mapping `(section_id, repeat, population)` to split type ("tile", "cell", or "none").
+        required: true
+      - type: double
+        name: split_tile_um
+        description: Spatial-tile side length in micrometres used for evaluation A/B splits (defaults to 400.0; 75.0 on `spac_seq`).
+        required: false
+      - type: integer
+        name: min_tiles_per_half
+        description: Minimum occupied spatial tiles required in each split half (defaults to 4; 2 on `spac_seq`).
+        required: false
+      - type: integer
+        name: min_cells_per_half
+        description: Minimum cells required in each split half (defaults to 50).
+        required: false
+      - type: double
+        name: min_reliability
+        description: Section-level Spearman-Brown split-half reliability threshold gating `pearson_delta` (defaults to 0.8; 0.6 on `spac_seq`).
+        required: false

@@ -1,45 +1,96 @@
-#TODO: Change to the required and/or optional fields of the anndata
 type: file
-example: "resources_test/task_template/cxg_mouse_pancreas_atlas/test.anndata.zarr"
-label: "Test data"
-summary: The subset of molecules used for the test dataset
+example: "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/test.anndata.zarr"
+label: "Counterfactual Context-Transfer Queries"
+summary: Stacked (source_cell, anchor_draw) query instances with target anchor coordinates and zero target expression.
+description: |
+  Contains `N_DRAWS * |I_src|` rows (3 anchor draws stacked per clean source cell).
+  Each row provides the source cell's observed `counts` and `normalized` expression (phi),
+  its `section_id`, `source_cell_id` (matching `train.obs_names`), `draw` index (0, 1, 2),
+  its original source coordinate (`obsm['spatial_source']`), and the assigned target anchor
+  coordinate (`obsm['spatial']`) in the same tissue section.
+  Under the `refill` rule, methods construct neighborhoods around `obsm['spatial']` (and, where
+  needed, `obsm['spatial_source']`) from non-`query_cell_type` cells in `train` within the same `section_id`.
 info:
   format:
     type: anndata_zarr
-    layers: 
+    layers:
       - type: integer
         name: counts
-        description: Raw counts
+        description: Source cell raw integer counts over modeled genes.
         required: true
       - type: double
         name: normalized
-        description: Normalized counts
+        description: Source cell normalized expression phi = log1p(counts / total * median_total).
         required: true
     obs:
       - type: string
-        name: batch
-        description: Batch information
+        name: source_cell_id
+        description: Cell identifier in `train.obs_names` from which this query originates.
+        required: true
+      - type: integer
+        name: draw
+        description: Anchor draw index (0, 1, or 2).
+        required: true
+      - type: string
+        name: section_id
+        description: Tissue section containing both the source cell and the target anchor.
+        required: true
+      - type: string
+        name: cell_type
+        description: Focal cell type `c*`.
+        required: true
+      - type: integer
+        name: n_counts_modeled_genes
+        description: Source cell observed library size over modeled genes.
         required: true
     var:
-      - type: boolean
-        name: hvg
-        description: Whether or not the feature is considered to be a 'highly variable gene'
-        required: true
-      - type: double
-        name: hvg_score
-        description: A ranking of the features by hvg.
+      - type: string
+        name: feature_name
+        description: Human-readable gene symbol.
         required: true
     obsm:
       - type: double
-        name: X_pca
-        description: The resulting PCA embedding.
+        name: spatial
+        description: Target anchor 2D coordinates (x, y) in micrometres within `section_id`.
+        required: true
+      - type: double
+        name: spatial_source
+        description: Original source cell 2D coordinates (x, y) in micrometres within `section_id`.
         required: true
     uns:
       - type: string
         name: dataset_id
-        description: "A unique identifier for the dataset"
+        description: Unique benchmark query dataset identifier (`<study_id>__<query_id>`).
+        required: true
+      - type: string
+        name: study_id
+        description: Parent study identifier.
+        required: true
+      - type: string
+        name: query_id
+        description: Query identifier (`<cell_type>__<source>__<target>`).
+        required: true
+      - type: string
+        name: query_cell_type
+        description: Focal cell type `c*` being transferred.
+        required: true
+      - type: string
+        name: source_context
+        description: Source spatial context `d_src`.
+        required: true
+      - type: string
+        name: target_context
+        description: Target spatial context `d_tgt`.
         required: true
       - type: string
         name: normalization_id
-        description: "Which normalization was used"
+        description: Identifier of the normalization scheme ("log_median").
+        required: true
+      - type: double
+        name: median_total
+        description: Study-wide median count total used in phi normalization.
+        required: true
+      - type: integer
+        name: n_draws
+        description: Number of anchor draws stacked per source cell (3).
         required: true

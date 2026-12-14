@@ -1,0 +1,32 @@
+__merge__: ../../api/comp_control_method.yaml
+
+name: no_change
+label: No Change
+summary: "Provisional negative control returning source-cell expression unchanged (delta_pred = 0)."
+description: |
+  Returns each source cell's observed expression in `phi` space unchanged (`y_hat = y_src`),
+  representing zero spatial context effect.
+
+  TODO(lower-bound-control): Revisit whether `no_change` should remain the negative control in
+  `control_methods/` or move to `methods/` alongside a weaker random/permuted floor. In OpenProblems,
+  all metrics share the same `control_methods` pool to scale scores onto [0, 1]; with `no_change`
+  as the lower bound, `pearson_delta` is set to `0.0` when `delta_pred == 0`, and methods that
+  overshoot worse than `no_change` (such as SpatialProp) receive negative scaled scores (`< 0`).
+
+info:
+  input_layer: normalized
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/shared/spatial_context_utils.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

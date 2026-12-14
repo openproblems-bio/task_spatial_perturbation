@@ -141,10 +141,21 @@ dependencies:
     repository: openproblems
   - name: reporting/process_task_results
     repository: openproblems
-  - name: control_methods/true_labels
-  - name: control_methods/random_labels
-  - name: methods/logistic_regression
-  - name: metrics/accuracy
+  - name: control_methods/technical_duplicate
+  - name: control_methods/no_change
+  - name: methods/mean_shift
+  - name: methods/ct_mean_shift
+  - name: methods/ridge_expression
+  - name: methods/ridge_composition
+  - name: methods/tabicl_expression
+  - name: methods/tabicl_composition
+  - name: methods/cellina
+  - name: methods/steamboat
+  - name: methods/spatialprop
+  - name: methods/discell
+  - name: metrics/energy_distance
+  - name: metrics/rmse
+  - name: metrics/pearson_delta
 
 runners:
   - type: nextflow

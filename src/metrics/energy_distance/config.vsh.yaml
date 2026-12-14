@@ -1,0 +1,40 @@
+__merge__: ../../api/comp_metric.yaml
+
+name: energy_distance
+
+info:
+  metrics:
+    - name: energy_distance
+      label: Energy Distance (PCA-50)
+      summary: "Unbiased Székely-Rizzo energy distance in a frozen 50-component PCA of normalized expression phi."
+      description: |
+        Population-level Székely-Rizzo energy distance `2 E||X - Y|| - E||X - X'|| - E||Y - Y'||`
+        (unbiased within-population terms, without square root) between predicted target cells (`S_2`)
+        and observed target cells (`T_A`) in a centered, unscaled 50-component PCA fitted on non-holdout
+        cells. Subsampled to `min(2000, |S_2|, |T_A|, |T_B|)` cells across 5 subsamples per evaluation,
+        averaged over 5 spatial-tile split repeats x 2 orientations, 3 anchor draws, and tissue sections.
+      references:
+        doi:
+          - 10.1038/s41592-023-02144-y
+      links:
+        repository: https://github.com/sanderlab/scPerturb
+        documentation: https://scperturb.org/
+      min: 0
+      max: "+.inf"
+      maximize: false
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/shared/spatial_context_utils.py
+  - path: /src/shared/evaluation_utils.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, midmem, lowcpu]

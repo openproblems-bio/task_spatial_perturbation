@@ -1,0 +1,82 @@
+__merge__: ../../api/comp_method.yaml
+
+name: tabicl_expression
+label: TabICLv2 (Neighbor Expression)
+summary: "Tabular foundation model (TabICLv2) context-shift baseline predicting 50 target expression PCs from 50 Delaunay neighbor-mean expression PCs."
+description: |
+  Nonlinear tabular-foundation-model counterpart to `ridge_expression` following Palla et al. (2026)
+  and SCOPE Task 1 (`tabicl_expression`). Constructs the 200 um Delaunay training graph on `input_train`,
+  draws a deterministic 90/10 train/validation split of `query_cell_type` cells with neighbors, samples
+  up to `max_context` (50,000) training cells, projects both neighbor-mean `phi` features and focal-cell
+  `phi` targets onto their leading `n_components` (50) principal axes, and fits one `TabICLRegressor`
+  (`tabicl==2.2.1`, BSD-3-Clause checkpoint `tabicl-regressor-v2-20260212.ckpt` baked into the container
+  for offline inference, `kv_cache=True`, `n_estimators=8`) per target component in 8,192-row predict
+  blocks. At inference under the `refill` rule, predicts `y_src + f(mean_phi(N_anchor)) - f(mean_phi(N_own))`
+  using non-`query_cell_type` neighbors.
+
+references:
+  doi:
+    - 10.48550/arXiv.2602.11139
+    - 10.64898/2026.06.28.735106
+
+links:
+  repository: https://github.com/soda-inria/tabicl
+  documentation: https://github.com/soda-inria/tabicl
+
+info:
+  input_layer: normalized
+
+arguments:
+  - name: "--n_components"
+    type: integer
+    default: 50
+    info:
+      test_default: 4
+    description: Number of principal components for neighbor-expression features and target `phi`.
+  - name: "--max_context"
+    type: integer
+    default: 50000
+    info:
+      test_default: 512
+    description: Maximum number of training focal cells sampled into TabICLv2's in-context prompt.
+  - name: "--n_estimators"
+    type: integer
+    default: 8
+    info:
+      test_default: 2
+    description: Number of TabICLv2 transformed ensemble estimators per principal component.
+  - name: "--batch_size"
+    type: integer
+    default: 4
+    description: Ensemble micro-batch size per forward pass (controls peak VRAM without changing predictions).
+  - name: "--predict_rows"
+    type: integer
+    default: 8192
+    description: Number of test rows predicted per chunk against the cached training K/V projections.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: Random seed for train/validation split, context subsampling, and TabICLv2 ensemble permutations.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/shared/spatial_context_utils.py
+  - path: /src/shared/context_shift_models.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      - type: python
+        packages:
+          - tabicl==2.2.1
+      - type: docker
+        run: |
+          python3 -c "import hashlib, pathlib, urllib.request; p = pathlib.Path('/opt/tabicl/tabicl-regressor-v2-20260212.ckpt'); p.parent.mkdir(parents=True, exist_ok=True); urllib.request.urlretrieve('https://huggingface.co/jingang/TabICL/resolve/main/tabicl-regressor-v2-20260212.ckpt', p); h = hashlib.sha256(p.read_bytes()).hexdigest(); assert h == '0db9cb538f114e79026bf08f45f41ad8dd7ad2de2aaca9a5ca8cd3bd9748ae7a', f'SHA256 mismatch: {h}'"
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [hightime, highmem, midcpu, gpu]

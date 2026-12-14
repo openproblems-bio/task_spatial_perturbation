@@ -3050,8 +3050,9 @@ meta = [
         {
           "type" : "file",
           "name" : "--input",
-          "label" : "Common Dataset",
-          "summary" : "A subset of the common dataset.",
+          "label" : "Common Spatial Context Dataset",
+          "summary" : "A single-cell spatial transcriptomics dataset with cell-type and tissue-context annotations.",
+          "description" : "Preprocessed single-cell spatial transcriptomics dataset in AnnData Zarr format.\nContains raw integer counts (`layers['counts']`), study-median log1p normalized expression\n(`layers['normalized']`), 2D cell centroid coordinates in micrometres (`obsm['spatial']`),\nsection, subject, cell-type, and spatial-context annotations (`obs`), gene symbols and\nfrozen evaluation PCA parameters (`var`, `varm`), and Task 1 query definitions (`uns['queries_json']`).\n",
           "info" : {
             "format" : {
               "type" : "anndata_zarr",
@@ -3059,13 +3060,13 @@ meta = [
                 {
                   "type" : "integer",
                   "name" : "counts",
-                  "description" : "Raw counts",
+                  "description" : "Raw non-negative integer counts over modeled genes.",
                   "required" : true
                 },
                 {
                   "type" : "double",
                   "name" : "normalized",
-                  "description" : "Normalized expression values",
+                  "description" : "Normalized expression phi = log1p(counts / total * median_total).",
                   "required" : true
                 }
               ],
@@ -3073,35 +3074,73 @@ meta = [
                 {
                   "type" : "string",
                   "name" : "cell_type",
-                  "description" : "Cell type information",
+                  "description" : "Harmonized cell-type identity of each cell.",
                   "required" : true
                 },
                 {
                   "type" : "string",
-                  "name" : "batch",
-                  "description" : "Batch information",
+                  "name" : "context",
+                  "description" : "Spatial tissue domain or context annotation (\\"unannotated\\" if outside domains).",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "section_id",
+                  "description" : "Spatial tissue section identifier.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "subject_id",
+                  "description" : "Donor, animal, or patient identifier.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "sample_id",
+                  "description" : "Sample identifier.",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "source_cell_id",
+                  "description" : "Upstream cell identifier in the source study.",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "n_counts_modeled_genes",
+                  "description" : "Observed library size summed across modeled genes.",
                   "required" : true
                 }
               ],
               "var" : [
                 {
-                  "type" : "boolean",
-                  "name" : "hvg",
-                  "description" : "Whether or not the feature is considered to be a 'highly variable gene'",
+                  "type" : "string",
+                  "name" : "feature_name",
+                  "description" : "Human-readable gene symbol.",
                   "required" : true
                 },
                 {
                   "type" : "double",
-                  "name" : "hvg_score",
-                  "description" : "A ranking of the features by hvg.",
+                  "name" : "pca50_mean",
+                  "description" : "Per-gene mean of phi used by the frozen 50-component evaluation PCA.",
                   "required" : true
                 }
               ],
               "obsm" : [
                 {
                   "type" : "double",
-                  "name" : "X_pca",
-                  "description" : "The resulting PCA embedding.",
+                  "name" : "spatial",
+                  "description" : "2D spatial centroid coordinates (x, y) in micrometres within each section.",
+                  "required" : true
+                }
+              ],
+              "varm" : [
+                {
+                  "type" : "double",
+                  "name" : "pca50_components",
+                  "description" : "Loading matrix (n_genes x n_components) of the frozen evaluation PCA.",
                   "required" : true
                 }
               ],
@@ -3109,13 +3148,13 @@ meta = [
                 {
                   "type" : "string",
                   "name" : "dataset_id",
-                  "description" : "A unique identifier for the dataset",
+                  "description" : "Unique identifier for the dataset.",
                   "required" : true
                 },
                 {
-                  "name" : "dataset_name",
                   "type" : "string",
-                  "description" : "Nicely formatted name.",
+                  "name" : "dataset_name",
+                  "description" : "Human-readable name of the dataset.",
                   "required" : true
                 },
                 {
@@ -3125,41 +3164,101 @@ meta = [
                   "required" : false
                 },
                 {
-                  "name" : "dataset_reference",
                   "type" : "string",
-                  "description" : "Bibtex reference of the paper in which the dataset was published.",
+                  "name" : "dataset_reference",
+                  "description" : "DOI or BibTeX reference of the original dataset publication.",
                   "required" : false,
                   "multiple" : true
                 },
                 {
+                  "type" : "string",
                   "name" : "dataset_summary",
-                  "type" : "string",
-                  "description" : "Short description of the dataset.",
+                  "description" : "Short summary of the dataset.",
                   "required" : true
                 },
                 {
+                  "type" : "string",
                   "name" : "dataset_description",
-                  "type" : "string",
-                  "description" : "Long description of the dataset.",
+                  "description" : "Detailed description of the dataset and its spatial context-transfer queries.",
                   "required" : true
                 },
                 {
-                  "name" : "dataset_organism",
                   "type" : "string",
-                  "description" : "The organism of the sample in the dataset.",
+                  "name" : "dataset_organism",
+                  "description" : "Organism identifier (e.g. mus_musculus, homo_sapiens).",
                   "required" : false
                 },
                 {
                   "type" : "string",
                   "name" : "normalization_id",
-                  "description" : "Which normalization was used",
+                  "description" : "Identifier of the normalization scheme (\\"log_median\\").",
                   "required" : true
+                },
+                {
+                  "type" : "double",
+                  "name" : "median_total",
+                  "description" : "Study-wide median count total used by log_median normalization.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "study_id",
+                  "description" : "SCOPE study identifier.",
+                  "required" : true
+                },
+                {
+                  "type" : "double",
+                  "name" : "knn8_cap_um",
+                  "description" : "99th-percentile 8th-nearest-neighbor distance cap in micrometres.",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "queries_json",
+                  "description" : "JSON-encoded list of (query_id, cell_type, source, target) query definitions.",
+                  "required" : true
+                },
+                {
+                  "type" : "object",
+                  "name" : "frozen_anchors",
+                  "description" : "Optional mapping from `query_id` to frozen `(1 + n_draws) x n_source` int64 source and anchor row indices.",
+                  "required" : false
+                },
+                {
+                  "type" : "boolean",
+                  "name" : "collapse_non_query_contexts",
+                  "description" : "Optional flag collapsing non-query training contexts into `{source_context, target_context, \\"other_perturbed\\", \\"unannotated\\"}` (used on pooled CRISPR screens).",
+                  "required" : false
+                },
+                {
+                  "type" : "double",
+                  "name" : "split_tile_um",
+                  "description" : "Optional spatial-tile side length in micrometres for evaluation A/B splits (defaults to 400.0; 75.0 on `spac_seq`).",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "min_tiles_per_half",
+                  "description" : "Optional minimum occupied spatial tiles required in each split half (defaults to 4; 2 on `spac_seq`).",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "min_cells_per_half",
+                  "description" : "Optional minimum cells required in each split half (defaults to 50).",
+                  "required" : false
+                },
+                {
+                  "type" : "double",
+                  "name" : "min_reliability",
+                  "description" : "Optional section-level Spearman-Brown split-half reliability threshold gating `pearson_delta` (defaults to 0.8; 0.6 on `spac_seq`).",
+                  "required" : false
                 }
               ]
             }
           },
           "example" : [
-            "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
+            "resources_test/common/whole_brain_atlas_test/dataset.anndata.zarr"
           ],
           "must_exist" : true,
           "create_parent" : true,
@@ -3169,10 +3268,20 @@ meta = [
           "multiple_sep" : ";"
         },
         {
+          "type" : "string",
+          "name" : "--query_id",
+          "description" : "Identifier of the query to generate (`<cell_type>__<source>__<target>`).\nDefaults to the first query listed in `input.uns['queries_json']`.\n",
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
           "type" : "file",
           "name" : "--output_train",
-          "label" : "Training data",
-          "summary" : "The training data.",
+          "label" : "Training Tissue Data",
+          "summary" : "Leakage-free training tissue with all held-out target, buffered, and unannotated focal cells removed.",
+          "description" : "Contains all tissue cells outside the query holdout set `I_train = I \\\\ I_hold(q)`.\nSpecifically, focal cells of `query_cell_type` in `target_context`, unannotated focal cells,\nand focal cells within the 200 um spatial leakage buffer of `target_context` are physically\nexcluded so methods cannot access target-context focal expression during training or graph construction.\nNon-focal cell types in `target_context` remain present to define target spatial neighborhoods.\n",
           "info" : {
             "format" : {
               "type" : "anndata_zarr",
@@ -3180,49 +3289,67 @@ meta = [
                 {
                   "type" : "integer",
                   "name" : "counts",
-                  "description" : "Raw counts",
+                  "description" : "Raw non-negative integer counts over modeled genes.",
                   "required" : true
                 },
                 {
                   "type" : "double",
                   "name" : "normalized",
-                  "description" : "Normalized counts",
+                  "description" : "Normalized expression phi = log1p(counts / total * median_total).",
                   "required" : true
                 }
               ],
               "obs" : [
                 {
                   "type" : "string",
-                  "name" : "label",
-                  "description" : "Ground truth cell type labels",
+                  "name" : "cell_type",
+                  "description" : "Harmonized cell-type label.",
                   "required" : true
                 },
                 {
                   "type" : "string",
-                  "name" : "batch",
-                  "description" : "Batch information",
+                  "name" : "context",
+                  "description" : "Spatial tissue domain or context label (\\"unannotated\\" if outside domains).",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "section_id",
+                  "description" : "Spatial tissue section identifier.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "subject_id",
+                  "description" : "Donor, animal, or patient identifier.",
+                  "required" : true
+                },
+                {
+                  "type" : "boolean",
+                  "name" : "is_source",
+                  "description" : "True for clean source-context focal cells evaluated in `test`.",
+                  "required" : true
+                },
+                {
+                  "type" : "integer",
+                  "name" : "n_counts_modeled_genes",
+                  "description" : "Observed library size summed across modeled genes.",
                   "required" : true
                 }
               ],
               "var" : [
                 {
-                  "type" : "boolean",
-                  "name" : "hvg",
-                  "description" : "Whether or not the feature is considered to be a 'highly variable gene'",
-                  "required" : true
-                },
-                {
-                  "type" : "double",
-                  "name" : "hvg_score",
-                  "description" : "A ranking of the features by hvg.",
+                  "type" : "string",
+                  "name" : "feature_name",
+                  "description" : "Human-readable gene symbol.",
                   "required" : true
                 }
               ],
               "obsm" : [
                 {
                   "type" : "double",
-                  "name" : "X_pca",
-                  "description" : "The resulting PCA embedding.",
+                  "name" : "spatial",
+                  "description" : "2D spatial centroid coordinates (x, y) in micrometres within each section.",
                   "required" : true
                 }
               ],
@@ -3230,20 +3357,62 @@ meta = [
                 {
                   "type" : "string",
                   "name" : "dataset_id",
-                  "description" : "A unique identifier for the dataset",
+                  "description" : "Unique benchmark query dataset identifier (`<study_id>__<query_id>`).",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "study_id",
+                  "description" : "Parent study identifier.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "query_id",
+                  "description" : "Query identifier (`<cell_type>__<source>__<target>`).",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "query_cell_type",
+                  "description" : "Focal cell type `c*` being transferred.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "source_context",
+                  "description" : "Source spatial context `d_src`.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "target_context",
+                  "description" : "Target spatial context `d_tgt`.",
                   "required" : true
                 },
                 {
                   "type" : "string",
                   "name" : "normalization_id",
-                  "description" : "Which normalization was used",
+                  "description" : "Identifier of the normalization scheme (\\"log_median\\").",
+                  "required" : true
+                },
+                {
+                  "type" : "double",
+                  "name" : "median_total",
+                  "description" : "Study-wide median count total used in phi normalization.",
+                  "required" : true
+                },
+                {
+                  "type" : "double",
+                  "name" : "knn8_cap_um",
+                  "description" : "99th-percentile 8th-nearest-neighbor distance cap in micrometres.",
                   "required" : true
                 }
               ]
             }
           },
           "example" : [
-            "resources_test/task_template/cxg_mouse_pancreas_atlas/train.anndata.zarr"
+            "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/train.anndata.zarr"
           ],
           "must_exist" : true,
           "create_parent" : true,
@@ -3255,8 +3424,9 @@ meta = [
         {
           "type" : "file",
           "name" : "--output_test",
-          "label" : "Test data",
-          "summary" : "The subset of molecules used for the test dataset",
+          "label" : "Counterfactual Context-Transfer Queries",
+          "summary" : "Stacked (source_cell, anchor_draw) query instances with target anchor coordinates and zero target expression.",
+          "description" : "Contains `N_DRAWS * |I_src|` rows (3 anchor draws stacked per clean source cell).\nEach row provides the source cell's observed `counts` and `normalized` expression (phi),\nits `section_id`, `source_cell_id` (matching `train.obs_names`), `draw` index (0, 1, 2),\nits original source coordinate (`obsm['spatial_source']`), and the assigned target anchor\ncoordinate (`obsm['spatial']`) in the same tissue section.\nUnder the `refill` rule, methods construct neighborhoods around `obsm['spatial']` (and, where\nneeded, `obsm['spatial_source']`) from non-`query_cell_type` cells in `train` within the same `section_id`.\n",
           "info" : {
             "format" : {
               "type" : "anndata_zarr",
@@ -3264,43 +3434,67 @@ meta = [
                 {
                   "type" : "integer",
                   "name" : "counts",
-                  "description" : "Raw counts",
+                  "description" : "Source cell raw integer counts over modeled genes.",
                   "required" : true
                 },
                 {
                   "type" : "double",
                   "name" : "normalized",
-                  "description" : "Normalized counts",
+                  "description" : "Source cell normalized expression phi = log1p(counts / total * median_total).",
                   "required" : true
                 }
               ],
               "obs" : [
                 {
                   "type" : "string",
-                  "name" : "batch",
-                  "description" : "Batch information",
+                  "name" : "source_cell_id",
+                  "description" : "Cell identifier in `train.obs_names` from which this query originates.",
+                  "required" : true
+                },
+                {
+                  "type" : "integer",
+                  "name" : "draw",
+                  "description" : "Anchor draw index (0, 1, or 2).",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "section_id",
+                  "description" : "Tissue section containing both the source cell and the target anchor.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "cell_type",
+                  "description" : "Focal cell type `c*`.",
+                  "required" : true
+                },
+                {
+                  "type" : "integer",
+                  "name" : "n_counts_modeled_genes",
+                  "description" : "Source cell observed library size over modeled genes.",
                   "required" : true
                 }
               ],
               "var" : [
                 {
-                  "type" : "boolean",
-                  "name" : "hvg",
-                  "description" : "Whether or not the feature is considered to be a 'highly variable gene'",
-                  "required" : true
-                },
-                {
-                  "type" : "double",
-                  "name" : "hvg_score",
-                  "description" : "A ranking of the features by hvg.",
+                  "type" : "string",
+                  "name" : "feature_name",
+                  "description" : "Human-readable gene symbol.",
                   "required" : true
                 }
               ],
               "obsm" : [
                 {
                   "type" : "double",
-                  "name" : "X_pca",
-                  "description" : "The resulting PCA embedding.",
+                  "name" : "spatial",
+                  "description" : "Target anchor 2D coordinates (x, y) in micrometres within `section_id`.",
+                  "required" : true
+                },
+                {
+                  "type" : "double",
+                  "name" : "spatial_source",
+                  "description" : "Original source cell 2D coordinates (x, y) in micrometres within `section_id`.",
                   "required" : true
                 }
               ],
@@ -3308,20 +3502,62 @@ meta = [
                 {
                   "type" : "string",
                   "name" : "dataset_id",
-                  "description" : "A unique identifier for the dataset",
+                  "description" : "Unique benchmark query dataset identifier (`<study_id>__<query_id>`).",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "study_id",
+                  "description" : "Parent study identifier.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "query_id",
+                  "description" : "Query identifier (`<cell_type>__<source>__<target>`).",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "query_cell_type",
+                  "description" : "Focal cell type `c*` being transferred.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "source_context",
+                  "description" : "Source spatial context `d_src`.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "target_context",
+                  "description" : "Target spatial context `d_tgt`.",
                   "required" : true
                 },
                 {
                   "type" : "string",
                   "name" : "normalization_id",
-                  "description" : "Which normalization was used",
+                  "description" : "Identifier of the normalization scheme (\\"log_median\\").",
+                  "required" : true
+                },
+                {
+                  "type" : "double",
+                  "name" : "median_total",
+                  "description" : "Study-wide median count total used in phi normalization.",
+                  "required" : true
+                },
+                {
+                  "type" : "integer",
+                  "name" : "n_draws",
+                  "description" : "Number of anchor draws stacked per source cell (3).",
                   "required" : true
                 }
               ]
             }
           },
           "example" : [
-            "resources_test/task_template/cxg_mouse_pancreas_atlas/test.anndata.zarr"
+            "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/test.anndata.zarr"
           ],
           "must_exist" : true,
           "create_parent" : true,
@@ -3333,8 +3569,9 @@ meta = [
         {
           "type" : "file",
           "name" : "--output_solution",
-          "label" : "Solution",
-          "summary" : "The solution for the test data",
+          "label" : "Ground-Truth Solution and Spatial Tile Splits",
+          "summary" : "Held-out target cells, clean source cells, frozen PCA-50, and spatial tile splits for evaluation.",
+          "description" : "Contains the union of clean source focal cells (`population == 'source'`) and held-out\ntarget-context focal cells (`population == 'target'`), together with their normalized expression\n`layers['normalized']` (phi), the frozen 50-component evaluation PCA (`var['pca50_mean']`,\n`varm['pca50_components']`), and the deterministic spatial-tile A/B split assignments\n(`obsm['split_halves']` and `uns['split_kinds_json']`, 400 um tiles by default or `uns['split_tile_um']`)\nacross 5 repeats and 2 orientations.\n",
           "info" : {
             "format" : {
               "type" : "anndata_zarr",
@@ -3342,49 +3579,75 @@ meta = [
                 {
                   "type" : "integer",
                   "name" : "counts",
-                  "description" : "Raw counts",
+                  "description" : "Raw integer counts of source and target focal cells.",
                   "required" : true
                 },
                 {
                   "type" : "double",
                   "name" : "normalized",
-                  "description" : "Normalized counts",
+                  "description" : "Normalized expression phi = log1p(counts / total * median_total).",
                   "required" : true
                 }
               ],
               "obs" : [
                 {
                   "type" : "string",
-                  "name" : "label",
-                  "description" : "Ground truth cell type labels",
+                  "name" : "population",
+                  "description" : "Role in evaluation (\\"source\\" for clean source focal cells, \\"target\\" for target ground truth).",
                   "required" : true
                 },
                 {
                   "type" : "string",
-                  "name" : "batch",
-                  "description" : "Batch information",
+                  "name" : "section_id",
+                  "description" : "Spatial tissue section identifier.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "cell_type",
+                  "description" : "Focal cell type `c*`.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "context",
+                  "description" : "Spatial context (`source_context` or `target_context`).",
                   "required" : true
                 }
               ],
               "var" : [
                 {
-                  "type" : "boolean",
-                  "name" : "hvg",
-                  "description" : "Whether or not the feature is considered to be a 'highly variable gene'",
+                  "type" : "string",
+                  "name" : "feature_name",
+                  "description" : "Human-readable gene symbol.",
                   "required" : true
                 },
                 {
                   "type" : "double",
-                  "name" : "hvg_score",
-                  "description" : "A ranking of the features by hvg.",
+                  "name" : "pca50_mean",
+                  "description" : "Per-gene mean of phi for the frozen 50-component evaluation PCA.",
                   "required" : true
                 }
               ],
               "obsm" : [
                 {
                   "type" : "double",
-                  "name" : "X_pca",
-                  "description" : "The resulting PCA embedding.",
+                  "name" : "spatial",
+                  "description" : "2D spatial centroid coordinates (x, y) in micrometres.",
+                  "required" : true
+                },
+                {
+                  "type" : "integer",
+                  "name" : "split_halves",
+                  "description" : "Int8 matrix (n_obs x n_repeats) giving tile half assignment (0=A, 1=B, -1=unsplit).",
+                  "required" : true
+                }
+              ],
+              "varm" : [
+                {
+                  "type" : "double",
+                  "name" : "pca50_components",
+                  "description" : "Loading matrix (n_genes x n_components) of the frozen 50-component PCA.",
                   "required" : true
                 }
               ],
@@ -3392,13 +3655,13 @@ meta = [
                 {
                   "type" : "string",
                   "name" : "dataset_id",
-                  "description" : "A unique identifier for the dataset",
+                  "description" : "Unique benchmark query dataset identifier (`<study_id>__<query_id>`).",
                   "required" : true
                 },
                 {
-                  "name" : "dataset_name",
                   "type" : "string",
-                  "description" : "Nicely formatted name.",
+                  "name" : "dataset_name",
+                  "description" : "Human-readable name for this query dataset.",
                   "required" : true
                 },
                 {
@@ -3408,41 +3671,119 @@ meta = [
                   "required" : false
                 },
                 {
-                  "name" : "dataset_reference",
                   "type" : "string",
-                  "description" : "Bibtex reference of the paper in which the dataset was published.",
+                  "name" : "dataset_reference",
+                  "description" : "DOI or BibTeX reference of the original dataset publication.",
                   "required" : false,
                   "multiple" : true
                 },
                 {
+                  "type" : "string",
                   "name" : "dataset_summary",
-                  "type" : "string",
-                  "description" : "Short description of the dataset.",
+                  "description" : "Short description of the query dataset.",
                   "required" : true
                 },
                 {
+                  "type" : "string",
                   "name" : "dataset_description",
-                  "type" : "string",
-                  "description" : "Long description of the dataset.",
+                  "description" : "Detailed description of the query dataset.",
                   "required" : true
                 },
                 {
-                  "name" : "dataset_organism",
                   "type" : "string",
-                  "description" : "The organism of the sample in the dataset.",
+                  "name" : "dataset_organism",
+                  "description" : "Organism identifier.",
                   "required" : false
                 },
                 {
                   "type" : "string",
                   "name" : "normalization_id",
-                  "description" : "Which normalization was used",
+                  "description" : "Identifier of the normalization scheme (\\"log_median\\").",
                   "required" : true
+                },
+                {
+                  "type" : "double",
+                  "name" : "median_total",
+                  "description" : "Study-wide median count total used in phi normalization.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "study_id",
+                  "description" : "Parent study identifier.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "query_id",
+                  "description" : "Query identifier (`<cell_type>__<source>__<target>`).",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "query_cell_type",
+                  "description" : "Focal cell type `c*` being transferred.",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "source_context",
+                  "description" : "Source spatial context `d_src`.",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "target_context",
+                  "description" : "Target spatial context `d_tgt`.",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "n_draws",
+                  "description" : "Number of anchor draws stacked in `test` (3).",
+                  "required" : true
+                },
+                {
+                  "type" : "integer",
+                  "name" : "n_repeats",
+                  "description" : "Number of spatial-tile split repeats (5).",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "split_kinds_json",
+                  "description" : "JSON mapping `(section_id, repeat, population)` to split type (\\"tile\\", \\"cell\\", or \\"none\\").",
+                  "required" : true
+                },
+                {
+                  "type" : "double",
+                  "name" : "split_tile_um",
+                  "description" : "Spatial-tile side length in micrometres used for evaluation A/B splits (defaults to 400.0; 75.0 on `spac_seq`).",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "min_tiles_per_half",
+                  "description" : "Minimum occupied spatial tiles required in each split half (defaults to 4; 2 on `spac_seq`).",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "min_cells_per_half",
+                  "description" : "Minimum cells required in each split half (defaults to 50).",
+                  "required" : false
+                },
+                {
+                  "type" : "double",
+                  "name" : "min_reliability",
+                  "description" : "Section-level Spearman-Brown split-half reliability threshold gating `pearson_delta` (defaults to 0.8; 0.6 on `spac_seq`).",
+                  "required" : false
                 }
               ]
             }
           },
           "example" : [
-            "resources_test/task_template/cxg_mouse_pancreas_atlas/solution.anndata.zarr"
+            "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/solution.anndata.zarr"
           ],
           "must_exist" : true,
           "create_parent" : true,
@@ -3452,51 +3793,11 @@ meta = [
           "multiple_sep" : ";"
         },
         {
-          "type" : "string",
-          "name" : "--method",
-          "description" : "The process method to assign train/test.",
+          "type" : "double",
+          "name" : "--buffer_um",
+          "description" : "Spatial leakage buffer radius in micrometres around the target context.",
           "default" : [
-            "batch"
-          ],
-          "required" : false,
-          "choices" : [
-            "batch",
-            "random"
-          ],
-          "direction" : "input",
-          "multiple" : false,
-          "multiple_sep" : ";"
-        },
-        {
-          "type" : "string",
-          "name" : "--obs_label",
-          "description" : "Which .obs slot to use as label.",
-          "default" : [
-            "cell_type"
-          ],
-          "required" : false,
-          "direction" : "input",
-          "multiple" : false,
-          "multiple_sep" : ";"
-        },
-        {
-          "type" : "string",
-          "name" : "--obs_batch",
-          "description" : "Which .obs slot to use as batch covariate.",
-          "default" : [
-            "batch"
-          ],
-          "required" : false,
-          "direction" : "input",
-          "multiple" : false,
-          "multiple_sep" : ";"
-        },
-        {
-          "type" : "integer",
-          "name" : "--seed",
-          "description" : "A seed for the subsampling.",
-          "example" : [
-            123
+            200.0
           ],
           "required" : false,
           "direction" : "input",
@@ -3514,14 +3815,14 @@ meta = [
     },
     {
       "type" : "file",
-      "path" : "/common/helper_functions/subset_h5ad_by_format.py"
+      "path" : "/src/shared/spatial_context_utils.py"
     }
   ],
   "test_resources" : [
     {
       "type" : "file",
-      "path" : "/resources_test/common/cxg_mouse_pancreas_atlas",
-      "dest" : "resources_test/common/cxg_mouse_pancreas_atlas"
+      "path" : "/resources_test/common/whole_brain_atlas_test",
+      "dest" : "resources_test/common/whole_brain_atlas_test"
     },
     {
       "type" : "python_script",
@@ -3533,8 +3834,8 @@ meta = [
     "type" : "data_processor",
     "type_info" : {
       "label" : "Data processor",
-      "summary" : "A data processor.",
-      "description" : "A component for processing a Common Dataset into a task-specific dataset.\n"
+      "summary" : "Splits a common spatial dataset into leakage-free train, test, and solution stores for one context-transfer query.",
+      "description" : "Constructs a leakage-free spatial context-transfer benchmark query `q = (c*, d_src, d_tgt)`\nfrom a Common Spatial Context Dataset:\n  1. Excludes target focal cells, unannotated focal cells, and focal cells within the\n     200 um spatial leakage buffer of `d_tgt` from `output_train`.\n  2. Draws 3 deterministic eligible target anchor locations per clean source cell and\n     stacks `(source_cell, draw)` query rows into `output_test` without target expression.\n  3. Writes clean source and held-out target focal populations, frozen 50-component PCA,\n     and deterministic 400 um spatial-tile A/B splits (5 repeats) into `output_solution`.\n"
     }
   },
   "status" : "enabled",
@@ -3552,7 +3853,7 @@ meta = [
   ],
   "license" : "MIT",
   "links" : {
-    "repository" : "https://github.com/openproblems-bio/task_template",
+    "repository" : "https://github.com/openproblems-bio/task_spatial_perturbation",
     "docker_registry" : "ghcr.io"
   },
   "runners" : [
@@ -3622,26 +3923,30 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/data_processors/process_dataset",
     "viash_version" : "0.9.7",
-    "git_commit" : "f3e12b4848f5cd453a7ab269f0e96252a1cd38d7",
+    "git_commit" : "50d933c114e1363da310dc6e5e2e14ca6ceabd0d",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_perturbation"
   },
   "package_config" : {
-    "name" : "task_template",
+    "name" : "task_spatial_perturbation",
     "version" : "build_main",
-    "label" : "Template",
-    "summary" : "A one sentence summary of purpose and methodology. Used for creating an overview tables.",
-    "description" : "Provide a clear and concise description of your task, detailing the specific problem it aims\nto solve. Outline the input data types, the expected output, and any assumptions or constraints.\nBe sure to explain any terminology or concepts that are essential for understanding the task.\n\nExplain the motivation behind your proposed task. Describe the biological or computational \nproblem you aim to address and why it's important. Discuss the current state of research in\nthis area and any gaps or challenges that your task could help address. This section \nshould convince readers of the significance and relevance of your task.\n",
+    "label" : "Spatial Context Transfer",
+    "summary" : "Predict how cells of a focal cell type change gene expression when transferred into a held-out spatial tissue context.",
+    "description" : "Spatial context transfer asks how cells of a given cell type `c*` observed in a source tissue\ncontext `d_src` change their gene expression when placed into spatial neighborhoods of a target\ncontext `d_tgt` in which `c*` was held out during model fitting.\n\nFor each query `q = (c*, d_src, d_tgt)`, focal `c*` cells in `d_tgt`, unannotated `c*` cells, and\n`c*` cells within a 200 um spatial buffer around `d_tgt` are withheld from training (`I_train = I \\\\ I_hold`)\nso no target-context focal expression can leak into training graphs or objectives, while non-focal\ncell types in `d_tgt` remain available to define the target microenvironment. At inference time,\neach clean source cell receives 3 deterministically sampled eligible target anchor locations in the\nsame tissue section (without target expression) under the `refill` neighborhood rule, and methods\npredict population-level expression in normalized `phi` space (`log1p` scaled to the study median total).\n\nPredictions are evaluated at the population level across 5 repeated spatial-tile A/B splits\n(400 um tiles on observational atlases; 75 um micro-tiles on `spac_seq`) in both orientations\n(10 evaluations per section), using Székely-Rizzo energy distance in a frozen 50-component PCA\nof `phi`, all-gene root mean squared error (RMSE), and split-control Pearson Delta (with a\nsection split-half reliability gate of 0.8 on observational atlases and 0.6 on `spac_seq`),\nbracketed by an empirical `technical_duplicate` upper bound and a provisional `no_change` lower\nbound (see `control_methods/no_change` for its open calibration question).\n",
     "info" : {
       "image" : "thumbnail.svg",
+      "readme" : {
+        "after_description" : "### LaminDB Datasets (`openproblems-bio/openproblems-staging`)\n\nAll Common Datasets are stored as sharded AnnData Zarr v3 artifacts (`ANNDATA_AUTO_SHARD_ZARR_V3=1`) under `hackathon/spatial_perturbation/` (provenance runs `Kn94eVd6KkAro0qA`, `eqM7UlYWMdJD00dm`, and `xuos86l3zdRHM66E`, generated by `scripts/create_resources/prepare_and_upload_lamin.py` and `scripts/create_test_resources/whole_brain_atlas_test.py`):\n\n| Dataset ID | LaminDB UID | Key | Shape (`cells x genes`) | Queries |\n|---|---|---|---:|---:|\n| `whole_brain_atlas_test` | `JXXl6AKBD6hBfyaS0000` | `hackathon/spatial_perturbation/whole_brain_atlas_test.anndata.zarr` | `3,400 x 128` | 2 (CI / unit test) |\n| `whole_brain_atlas` | `wbmorNzHvsq3yUDQ0000` | `hackathon/spatial_perturbation/whole_brain_atlas.anndata.zarr` | `139,564 x 1,120` | 10 |\n| `ovarian_cancer_xenium` | `KRRiK6AmEOORuJVW0000` | `hackathon/spatial_perturbation/ovarian_cancer_xenium.anndata.zarr` | `363,435 x 5,101` | 8 |\n| `colorectal_cancer_atlas` | `4KawUGShluIXdEDl0000` | `hackathon/spatial_perturbation/colorectal_cancer_atlas.anndata.zarr` | `2,443,310 x 2,000` | 4 |\n| `spac_seq` | `OMolcBz70V1z2Yly0002` | `hackathon/spatial_perturbation/spac_seq.anndata.zarr` | `530,001 x 2,000` | 15 (CRISPR bystander PoC) |\n",
+        "after_api" : "## Quickstart\n\nOn **Apple Silicon Macs** (OrbStack / Docker Desktop), export `DOCKER_DEFAULT_PLATFORM=linux/amd64` when invoking `viash` directly (the helper scripts under `scripts/run_benchmark/` set this automatically):\n\n```bash\n./scripts/sync_resources.sh\nDOCKER_DEFAULT_PLATFORM=linux/amd64 viash ns build --parallel --setup cachedbuild\nDOCKER_DEFAULT_PLATFORM=linux/amd64 viash ns test --parallel\nscripts/run_benchmark/run_test_local.sh\n```\n\nOn **Linux hosts with Docker + NVIDIA Container Toolkit**, `run_test_local.sh` and `run_full_local.sh` automatically select `scripts/run_benchmark/docker_gpu.config`:\n\n```bash\n./scripts/sync_resources.sh\n./scripts/project/build_all_docker_containers.sh\n./scripts/project/test_all_components.sh\n./scripts/run_benchmark/run_test_local.sh\n```\n"
+      },
       "test_resources" : [
         {
-          "path" : "lamin://openproblems-bio/openproblems-staging/artifact/NcNUHGCs1hm3sYJ70005",
-          "dest" : "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
+          "path" : "lamin://openproblems-bio/openproblems-staging/artifact/JXXl6AKBD6hBfyaS0000",
+          "dest" : "resources_test/common/whole_brain_atlas_test/dataset.anndata.zarr"
         },
         {
-          "path" : "lamin://openproblems-bio/openproblems-staging/collection/6SChivJEoZWZRgk10002",
-          "dest" : "resources_test/task_template/cxg_mouse_pancreas_atlas",
-          "strip_prefix" : "resources_test/task_template/cxg_mouse_pancreas_atlas/"
+          "path" : "lamin://openproblems-bio/openproblems-staging/collection/fafmBVwVizYBcjlA0000",
+          "dest" : "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex",
+          "strip_prefix" : "resources_test/task_spatial_perturbation/whole_brain_atlas_test__astrocyte__Thalamus__Isocortex/"
         }
       ]
     },
@@ -3661,22 +3966,24 @@ meta = [
     ],
     "authors" : [
       {
-        "name" : "John Doe",
+        "name" : "Philipp Sven Lars Schäfer",
         "roles" : [
           "author",
           "maintainer"
         ],
         "info" : {
-          "github" : "johndoe",
-          "orcid" : "0000-0000-0000-0000",
-          "email" : "john@doe.me",
-          "twitter" : "johndoe",
-          "linkedin" : "johndoe"
+          "github" : "psl-schaefer",
+          "email" : "philipp.schaefer@uni-heidelberg.de"
         }
       }
     ],
     "keywords" : [
       "single-cell",
+      "spatial-transcriptomics",
+      "context-transfer",
+      "niche-response",
+      "counterfactual",
+      "perturbation",
       "openproblems",
       "benchmark"
     ],
@@ -3684,13 +3991,20 @@ meta = [
     "organization" : "openproblems-bio",
     "references" : {
       "doi" : [
-        "10.21203/rs.3.rs-4181617/v1"
+        "10.1038/s41586-023-06808-9",
+        "10.1101/2025.05.09.653206",
+        "10.1101/2025.06.03.657566",
+        "10.1016/j.cell.2026.04.049",
+        "10.48550/arXiv.2606.08493",
+        "10.64898/2026.11.04.764463",
+        "10.48550/arXiv.2602.11139",
+        "10.64898/2026.06.28.735106"
       ]
     },
     "links" : {
-      "repository" : "https://github.com/openproblems-bio/task_template",
+      "repository" : "https://github.com/openproblems-bio/task_spatial_perturbation",
       "docker_registry" : "ghcr.io",
-      "issue_tracker" : "https://github.com/openproblems-bio/task_template/issues"
+      "issue_tracker" : "https://github.com/openproblems-bio/task_spatial_perturbation/issues"
     }
   }
 }'''))
@@ -3705,23 +4019,24 @@ def innerWorkflowFactory(args) {
   def rawScript = '''set -e
 tempscript=".viash_script.py"
 cat > "$tempscript" << VIASHMAIN
+import json
+from pathlib import Path
 import sys
-import random
-import numpy as np
+
 import anndata as ad
-import openproblems as op
+import numpy as np
+import pandas as pd
+import scipy.sparse as sp
 
 ## VIASH START
 # The following code has been auto-generated by Viash.
 par = {
   'input': $( if [ ! -z ${VIASH_PAR_INPUT+x} ]; then echo "r'${VIASH_PAR_INPUT//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
+  'query_id': $( if [ ! -z ${VIASH_PAR_QUERY_ID+x} ]; then echo "r'${VIASH_PAR_QUERY_ID//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'output_train': $( if [ ! -z ${VIASH_PAR_OUTPUT_TRAIN+x} ]; then echo "r'${VIASH_PAR_OUTPUT_TRAIN//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'output_test': $( if [ ! -z ${VIASH_PAR_OUTPUT_TEST+x} ]; then echo "r'${VIASH_PAR_OUTPUT_TEST//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'output_solution': $( if [ ! -z ${VIASH_PAR_OUTPUT_SOLUTION+x} ]; then echo "r'${VIASH_PAR_OUTPUT_SOLUTION//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
-  'method': $( if [ ! -z ${VIASH_PAR_METHOD+x} ]; then echo "r'${VIASH_PAR_METHOD//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
-  'obs_label': $( if [ ! -z ${VIASH_PAR_OBS_LABEL+x} ]; then echo "r'${VIASH_PAR_OBS_LABEL//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
-  'obs_batch': $( if [ ! -z ${VIASH_PAR_OBS_BATCH+x} ]; then echo "r'${VIASH_PAR_OBS_BATCH//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
-  'seed': $( if [ ! -z ${VIASH_PAR_SEED+x} ]; then echo "int(r'${VIASH_PAR_SEED//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi )
+  'buffer_um': $( if [ ! -z ${VIASH_PAR_BUFFER_UM+x} ]; then echo "float(r'${VIASH_PAR_BUFFER_UM//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi )
 }
 meta = {
   'name': $( if [ ! -z ${VIASH_META_NAME+x} ]; then echo "r'${VIASH_META_NAME//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
@@ -3749,67 +4064,286 @@ dep = {
 
 ## VIASH END
 
-# import helper functions
-sys.path.append(meta['resources_dir'])
-from subset_h5ad_by_format import subset_h5ad_by_format
+_here = Path(__file__).resolve()
+for candidate in (meta.get("resources_dir"), str(_here.parents[2] / "shared") if len(_here.parents) > 2 else None):
+    if candidate and candidate not in sys.path:
+        sys.path.insert(0, candidate)
 
-config = op.project.read_viash_config(meta["config"])
+from spatial_context_utils import (  # noqa: E402
+    AMBIGUOUS_CONTEXT,
+    MIN_CELLS_PER_HALF,
+    MIN_RELIABILITY,
+    MIN_TILES_PER_HALF,
+    N_DRAWS,
+    N_REPEATS,
+    TILE_UM,
+    UNANNOTATED_CONTEXT,
+    apply_cli_overrides,
+    build_solution_splits,
+    compute_query_masks,
+    draw_anchors,
+    eligible_target_anchors,
+    knn_distance_cap,
+)
 
-# set seed if need be
-if par["seed"] is not None:
-    print(f">> Setting seed to {par['seed']}")
-    random.seed(par["seed"])
-    np.random.seed(par["seed"])
+par = apply_cli_overrides(par)
 
-print(">> Load data", flush=True)
+print(f">> Loading common dataset from {par['input']}", flush=True)
 adata = ad.read_zarr(par["input"])
-print("input:", adata)
 
-print(f">> Process data using {par['method']} method")
-if par["method"] == "batch":
-    batch_info = adata.obs[par["obs_batch"]]
-    batch_categories = batch_info.dtype.categories
-    test_batches = random.sample(list(batch_categories), 1)
-    is_test = [ x in test_batches for x in batch_info ]
-elif par["method"] == "random":
-    train_ix = np.random.choice(adata.n_obs, round(adata.n_obs * 0.8), replace=False)
-    is_test = [ not x in train_ix for x in range(0, adata.n_obs) ]
+queries = json.loads(str(adata.uns["queries_json"]))
+if not queries:
+    raise ValueError("input.uns['queries_json'] contains no queries")
 
-# subset the different adatas
-print(">> Figuring which data needs to be copied to which output file", flush=True)
-# use par arguments to look for label and batch value in different slots
-slot_mapping = {
-    "obs": {
-        "label": par["obs_label"],
-        "batch": par["obs_batch"],
-    }
+requested_qid = par.get("query_id") or ""
+if requested_qid:
+    matched = [q for q in queries if q["query_id"] == requested_qid]
+    if not matched:
+        valid = [q["query_id"] for q in queries]
+        raise ValueError(f"Unknown query_id {requested_qid!r}; valid queries: {valid}")
+    q_spec = matched[0]
+else:
+    q_spec = queries[0]
+
+qid = str(q_spec["query_id"])
+focal_ct = str(q_spec["cell_type"])
+src_ctx = str(q_spec["source"])
+tgt_ctx = str(q_spec["target"])
+study_id = str(adata.uns["study_id"])
+base_dataset_id = str(adata.uns["dataset_id"])
+query_dataset_id = f"{base_dataset_id}__{qid}"
+median_total = float(adata.uns["median_total"])
+norm_id = str(adata.uns["normalization_id"])
+split_tile_um = float(adata.uns.get("split_tile_um", TILE_UM))
+min_tiles_per_half = int(adata.uns.get("min_tiles_per_half", MIN_TILES_PER_HALF))
+min_cells_per_half = int(adata.uns.get("min_cells_per_half", MIN_CELLS_PER_HALF))
+min_reliability = float(adata.uns.get("min_reliability", MIN_RELIABILITY))
+collapse_non_query_contexts = bool(adata.uns.get("collapse_non_query_contexts", False))
+
+print(f">> Building Task 1 query {query_dataset_id} ({focal_ct}: {src_ctx} -> {tgt_ctx})", flush=True)
+
+cell_type = adata.obs["cell_type"].astype(str).to_numpy()
+context = adata.obs["context"].astype(str).to_numpy()
+section_names = adata.obs["section_id"].astype(str).to_numpy()
+subject_names = adata.obs["subject_id"].astype(str).to_numpy()
+all_sections = sorted(set(section_names))
+sec_to_code = {s: i for i, s in enumerate(all_sections)}
+section_codes = np.array([sec_to_code[s] for s in section_names], dtype=np.int32)
+xy = np.asarray(adata.obsm["spatial"], dtype=np.float64)[:, :2]
+
+counts = adata.layers["counts"]
+phi = adata.layers["normalized"]
+if sp.issparse(counts):
+    counts = counts.tocsr().astype(np.int32)
+if sp.issparse(phi):
+    phi = phi.tocsr().astype(np.float32)
+
+masks = compute_query_masks(
+    cell_type,
+    context,
+    xy,
+    section_codes,
+    focal_ct,
+    src_ctx,
+    tgt_ctx,
+    buffer_um=float(par["buffer_um"]),
+)
+holdout = masks["holdout"]
+target_cells = np.flatnonzero(masks["is_target"])
+
+frozen_map = adata.uns.get("frozen_anchors", {})
+if isinstance(frozen_map, dict) and qid in frozen_map and float(par["buffer_um"]) == 200.0:
+    arr = np.asarray(frozen_map[qid], dtype=np.int64)
+    retained_source = arr[0]
+    anchors = arr[1 : 1 + N_DRAWS]
+    if not masks["is_source"][retained_source].all() or not masks["is_target"][anchors].all():
+        raise ValueError(f"Frozen anchors for {qid} failed mask verification")
+else:
+    source_cells = np.flatnonzero(masks["is_source"])
+    eligible_all = eligible_target_anchors(xy, section_codes, target_cells, cell_type == focal_ct)
+    min_pop = 2 * min_cells_per_half
+    evaluable_sec_codes = [
+        sc_code
+        for sc_code in np.unique(section_codes[eligible_all])
+        if int((section_codes[source_cells] == sc_code).sum()) >= min_pop
+        and int((section_codes[target_cells] == sc_code).sum()) >= min_pop
+    ]
+    if not evaluable_sec_codes:
+        raise ValueError(
+            f"Query {qid} has no evaluable section: every section with eligible anchors must hold "
+            f">= {min_pop} clean source cells and >= {min_pop} target cells of type {focal_ct!r}"
+        )
+    eligible = eligible_all[np.isin(section_codes[eligible_all], evaluable_sec_codes)]
+    target_cells = target_cells[np.isin(section_codes[target_cells], evaluable_sec_codes)]
+    if not len(eligible):
+        raise ValueError(f"Query {qid} has zero eligible target anchors")
+    retained_source, anchors = draw_anchors(
+        source_cells, eligible, section_codes, study_id, qid, n_draws=N_DRAWS
+    )
+
+if holdout[retained_source].any():
+    raise ValueError("Source cells overlap holdout!")
+
+knn8_cap = (
+    float(adata.uns["knn8_cap_um"])
+    if "knn8_cap_um" in adata.uns and adata.uns["knn8_cap_um"] is not None
+    else knn_distance_cap(xy, section_codes, k=8)
+)
+
+# 1. Build \\`train.anndata.zarr\\` (strictly \\`~holdout\\`)
+train_rows = np.flatnonzero(~holdout)
+is_source_global = np.zeros(adata.n_obs, dtype=bool)
+is_source_global[retained_source] = True
+
+train_context = context[train_rows].copy()
+if collapse_non_query_contexts:
+    keep_exact = (train_context == src_ctx) | (train_context == tgt_ctx)
+    is_unannot_or_bg = np.isin(train_context, [UNANNOTATED_CONTEXT, AMBIGUOUS_CONTEXT, "background"])
+    train_context = np.where(
+        keep_exact,
+        train_context,
+        np.where(is_unannot_or_bg, UNANNOTATED_CONTEXT, "other_perturbed"),
+    )
+
+train_obs = pd.DataFrame(
+    {
+        "cell_type": cell_type[train_rows],
+        "context": train_context,
+        "section_id": section_names[train_rows],
+        "subject_id": subject_names[train_rows],
+        "is_source": is_source_global[train_rows],
+        "n_counts_modeled_genes": adata.obs["n_counts_modeled_genes"].to_numpy(dtype=np.int64)[train_rows],
+    },
+    index=adata.obs_names.astype(str)[train_rows],
+)
+common_var = pd.DataFrame(
+    {"feature_name": adata.var["feature_name"].astype(str).to_numpy()},
+    index=adata.var_names.astype(str),
+)
+common_query_uns = {
+    "dataset_id": query_dataset_id,
+    "study_id": study_id,
+    "query_id": qid,
+    "query_cell_type": focal_ct,
+    "source_context": src_ctx,
+    "target_context": tgt_ctx,
+    "normalization_id": norm_id,
+    "median_total": median_total,
 }
 
-print(">> Creating train data", flush=True)
-output_train = subset_h5ad_by_format(
-    adata[[not x for x in is_test]],
-    config,
-    "output_train",
-    slot_mapping
+output_train = ad.AnnData(
+    layers={"counts": counts[train_rows], "normalized": phi[train_rows]},
+    obs=train_obs,
+    var=common_var.copy(),
+    obsm={"spatial": xy[train_rows]},
+    uns={**common_query_uns, "knn8_cap_um": knn8_cap},
 )
 
-print(">> Creating test data", flush=True)
-output_test = subset_h5ad_by_format(
-    adata[is_test],
-    config,
-    "output_test",
-    slot_mapping
+# 2. Build \\`test.anndata.zarr\\` (\\`N_DRAWS * len(retained_source)\\` rows, zero target expression)
+src_ids = adata.obs_names.astype(str).to_numpy()[retained_source]
+stacked_src_rows = np.tile(retained_source, N_DRAWS)
+stacked_draws = np.repeat(np.arange(N_DRAWS, dtype=np.int64), len(retained_source))
+stacked_anchor_rows = anchors.ravel()
+test_obs_names = pd.Index([f"{cid}__draw{d}" for d in range(N_DRAWS) for cid in src_ids])
+
+test_obs = pd.DataFrame(
+    {
+        "source_cell_id": np.tile(src_ids, N_DRAWS),
+        "draw": stacked_draws,
+        "section_id": section_names[stacked_src_rows],
+        "cell_type": cell_type[stacked_src_rows],
+        "n_counts_modeled_genes": adata.obs["n_counts_modeled_genes"].to_numpy(dtype=np.int64)[stacked_src_rows],
+    },
+    index=test_obs_names,
+)
+output_test = ad.AnnData(
+    layers={"counts": counts[stacked_src_rows], "normalized": phi[stacked_src_rows]},
+    obs=test_obs,
+    var=common_var.copy(),
+    obsm={
+        "spatial": xy[stacked_anchor_rows],
+        "spatial_source": xy[stacked_src_rows],
+    },
+    uns={**common_query_uns, "n_draws": int(N_DRAWS)},
 )
 
-print(">> Creating solution data", flush=True)
-output_solution = subset_h5ad_by_format(
-    adata[is_test],
-    config,
-    "output_solution",
-    slot_mapping
+# 3. Build \\`solution.anndata.zarr\\` (source + target focal cells, PCA-50, 400 um tile splits)
+sol_rows = np.concatenate([retained_source, target_cells])
+is_src_sol = np.zeros(len(sol_rows), dtype=bool)
+is_src_sol[: len(retained_source)] = True
+
+# The evaluation PCA must be the study-level one frozen outside every query's holdout;
+# a per-query refit would silently change the energy-distance embedding between queries.
+if "pca50_mean" not in adata.var or "pca50_components" not in adata.varm:
+    raise ValueError(
+        "Common dataset is missing the frozen evaluation PCA "
+        "(var['pca50_mean'] and varm['pca50_components']); "
+        "regenerate it with scripts/create_resources/prepare_and_upload_lamin.py"
+    )
+pca_mean = np.asarray(adata.var["pca50_mean"], dtype=np.float64)
+pca_components = np.asarray(adata.varm["pca50_components"], dtype=np.float64)
+
+split_halves, split_kinds = build_solution_splits(
+    xy[sol_rows],
+    section_names[sol_rows],
+    all_sections,
+    is_src_sol,
+    study_id,
+    qid,
+    tile_um=split_tile_um,
+    n_repeats=N_REPEATS,
+    min_tiles_per_half=min_tiles_per_half,
+    min_cells_per_half=min_cells_per_half,
 )
 
-print(">> Writing data", flush=True)
+sol_obs = pd.DataFrame(
+    {
+        "population": np.where(is_src_sol, "source", "target"),
+        "section_id": section_names[sol_rows],
+        "cell_type": cell_type[sol_rows],
+        "context": context[sol_rows],
+    },
+    index=adata.obs_names.astype(str)[sol_rows],
+)
+sol_var = common_var.copy()
+sol_var["pca50_mean"] = pca_mean
+
+sol_uns = {
+    **common_query_uns,
+    # Query first, study by its short id: the full study name is in dataset_summary,
+    # and a shared long prefix makes per-query labels indistinguishable when truncated.
+    "dataset_name": f"{focal_ct}: {src_ctx} -> {tgt_ctx} ({study_id})",
+    "dataset_summary": (
+        f"Spatial context transfer of {focal_ct} from {src_ctx} to {tgt_ctx} in {adata.uns['dataset_name']}."
+    ),
+    "dataset_description": str(adata.uns["dataset_description"]),
+    "n_draws": int(N_DRAWS),
+    "n_repeats": int(N_REPEATS),
+    "split_tile_um": float(split_tile_um),
+    "min_tiles_per_half": int(min_tiles_per_half),
+    "min_cells_per_half": int(min_cells_per_half),
+    "min_reliability": float(min_reliability),
+    "split_kinds_json": json.dumps(split_kinds),
+}
+for opt_key in ("dataset_url", "dataset_reference", "dataset_organism"):
+    if opt_key in adata.uns and adata.uns[opt_key] is not None:
+        val = adata.uns[opt_key]
+        sol_uns[opt_key] = list(val) if isinstance(val, np.ndarray) else val
+
+output_solution = ad.AnnData(
+    layers={"counts": counts[sol_rows], "normalized": phi[sol_rows]},
+    obs=sol_obs,
+    var=sol_var,
+    obsm={"spatial": xy[sol_rows], "split_halves": split_halves},
+    varm={"pca50_components": pca_components},
+    uns=sol_uns,
+)
+
+print(
+    f">> Writing train ({output_train.n_obs:,}), test ({output_test.n_obs:,}), "
+    f"solution ({output_solution.n_obs:,})",
+    flush=True,
+)
 output_train.write_zarr(par["output_train"])
 output_test.write_zarr(par["output_test"])
 output_solution.write_zarr(par["output_solution"])
@@ -4194,7 +4728,7 @@ meta["defaults"] = [
   directives: readJsonBlob('''{
   "container" : {
     "registry" : "ghcr.io",
-    "image" : "openproblems-bio/task_template/data_processors/process_dataset",
+    "image" : "openproblems-bio/task_spatial_perturbation/data_processors/process_dataset",
     "tag" : "build_main"
   },
   "label" : [

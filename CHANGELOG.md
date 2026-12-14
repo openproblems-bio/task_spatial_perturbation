@@ -1,87 +1,11 @@
-# task_template x.y.z
+# task_spatial_perturbation 0.1.0
 
-## BREAKING CHANGES
+## INITIAL IMPLEMENTATION
 
-<!-- * Restructured `src` directory (PR #3). -->
-
-* `run_benchmark`: replaced `--method_ids` with `--methods_include`/`--methods_exclude` and added `--metrics_include`/`--metrics_exclude` (PR #20).
-
-* All datasets, solutions and predictions are AnnData zarr stores (`*.anndata.zarr`) instead of h5ad files, and metrics write their scores to a json file (PR #24).
-
-* The test resources are stored in LaminDB (`openproblems-bio/openproblems-staging`) instead of S3, and are created by `scripts/create_test_resources/cxg_mouse_pancreas_atlas.py` (PR #24).
-
-* `run_benchmark`: write the results to one `--output_results` directory instead of five separate yaml outputs (PR #24).
-
-* `run_benchmark`: `--component_uids` takes the uids directly, as `<namespace>/<name>:<uid>`, instead of a yaml file (PR #25).
-
-* Replaced `scripts/create_resources/resources.sh` and the Seqera Cloud launch scripts with uv scripts that run on de.NBI and publish to LaminDB (PR #25).
-
-* `run_benchmark`: the id of a run is the chain of steps that led to it (`<dataset_id>/<method_id>/<paramset_name>/<metric_id>`), and scores are tagged with `run_ids`, `metric_component` and `metric_run_id` (PR #24).
-
-## NEW FUNCTIONALITY
-
-* Added `control_methods/true_labels` component (PR #5).
-
-* Added `methods/logistic_regression` component (PR #5).
-
-* Added `metrics/accuracy` component (PR #5).
-
-* Added `control_methods/random_labels` component (PR #22).
-
-* `run_benchmark`: run parameterised methods once per named paramset from `info.variants` or the new `--paramsets` file, tag scores with `paramset_name`/`paramset`, and allow `--methods_include`/`--methods_exclude` to target `<method_id>.<paramset_name>`, using the new paramset helpers in `common/nextflow_helpers/helper.nf` (PR #23).
-
-* `methods/logistic_regression`: added an `--inverse_regularization_strength` argument with three `info.variants` as an example of a parameterised method (PR #23).
-
-* `run_benchmark`: added `--store_steps` to also publish the outputs of the methods and/or metrics, which are otherwise left in the work directory (PR #24).
-
-* `run_benchmark`: the results contain a `runs.yaml` with every run of a method or metric that was attempted: what it is, whether it succeeded, the resources it used, for a metric its scores, and where its output is stored (PR #24).
-
-* `run_benchmark`: if the Nextflow trace is enabled, each run in `runs.yaml` also records its exit code, its work directory, earlier attempts, and for a failed run the last lines of its stderr (PR #24).
-
-* `run_benchmark`: each run in `runs.yaml` records the version of what it used: the `lamin://` uris of the dataset, and the uid of the LaminDB transform of the component, passed with `--component_uids` (PR #24).
-
-* Added `scripts/create_resources/process_datasets.py` and `collect_datasets.py`, which make the task datasets from the common datasets in LaminDB under `task_template/datasets/<version>/` and group them in a collection (PR #25).
-
-* Added `scripts/run_benchmark/run_full_denbi.py`, which registers the components in LaminDB and runs the benchmark on a collection of datasets; anything but staging needs a release (PR #25).
-
-* `run_benchmark`: publish a `report/` next to the results, made with `reporting/process_task_results`, to review the quality control of a run; if making it fails, the results are published all the same (PR #24).
-
-## MAJOR CHANGES
-
-* Updated `api` files (PR #5).
-
-* Updated configs, components and CI to the latest Viash version (PR #8).
-
-* Updated to Viash 0.9.4 (PR #12).
-
-* Use dependencies in `openproblems-bio/openproblems` (PR #12).
-
-## MINOR CHANGES
-
-* Updated `README.md` (PR #5).
-
-* `run_benchmark`: write the commit the workflow ran from and the launch time into
-  `task_info.yaml`, instead of publishing `_viash.yaml` verbatim (PR #18).
-
-* Updated to Viash 0.9.7 (PR #19).
-
-* Updated the `common` submodule (PR #19).
-
-* Fixed broken documentation links in `README.md` and `CONTRIBUTING.md`, and added a quickstart to the README (PR #21).
-
-* `run_test_local.sh` now runs as-is on the template's test resources (PR #21).
-
-* Added a placeholder `thumbnail.svg` and scoped the common test resources to `cxg_mouse_pancreas_atlas` (PR #21).
-
-## BUGFIXES
-
-* `scripts/sync_resources.sh`: download the `lamin://` test resources, by updating the `common` submodule to openproblems-bio/common_resources#49 (PR #28).
-
-* `scripts/run_benchmark/run_test_local.sh` and `src/workflows/process_datasets/test.sh`: use the v1 config parser of Nextflow, since the strict parser, the default in recent Nextflow versions, rejects the config Viash generates (viash-io/viash#806), and no longer pin Nextflow 24.04.3, which does not run on Java 25 (PR #27).
-
-* Scripts run with `uv`: require Python `<3.15`, since `h5py` has no wheels for 3.15 yet (PR #27).
-
-* `process_dataset`: also seed `np.random` when `--seed` is set (PR #22).
-
-* `accuracy`: write `metric_values` as a list to match `metric_ids` (PR #22).
-
+* Defined `task_spatial_perturbation` (Cell-Type-Context Generalization; SCOPE Task 1) on OpenProblems v2.
+* Added API specifications (`file_common_dataset`, `file_train`, `file_test`, `file_solution`, `file_prediction`, `file_score`, `comp_data_processor`, `comp_control_method`, `comp_method`, `comp_metric`).
+* Added `data_processors/process_dataset` and `workflows/process_datasets` fanning out study-level spatial atlases across 37 real queries (`whole_brain_atlas`, `ovarian_cancer_xenium`, `colorectal_cancer_atlas`, and `spac_seq` `v2b_dens_p25` CRISPR bystander PoC at `0.6` reliability) under the `refill` holdout rule (`N_DRAWS = 3`).
+* Added `control_methods/{technical_duplicate,no_change}` (`no_change` is provisional; see its component description).
+* Added CPU baselines `methods/{mean_shift,ct_mean_shift,ridge_expression,ridge_composition}`, GPU tabular foundation baselines `methods/{tabicl_expression,tabicl_composition}`, and GPU spatial models `methods/{cellina,steamboat,spatialprop,discell}`.
+* Added `metrics/{energy_distance,rmse,pearson_delta}` and `workflows/run_benchmark`.
+* Added LaminDB conversion/upload script (`scripts/create_resources/prepare_and_upload_lamin.py`), and de.NBI + LaminDB workflow launchers (`scripts/create_resources/{process_datasets,collect_datasets}.py`, `scripts/run_benchmark/run_full_denbi.py`).

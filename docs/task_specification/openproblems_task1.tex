@@ -1,0 +1,420 @@
+\documentclass[11pt,oneside]{article}
+
+% Font encoding and typography
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{microtype}
+
+% Page layout
+\usepackage[a4paper,total={16.5cm,24cm}]{geometry}
+
+% Paragraph formatting
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\setlength{\emergencystretch}{2em}
+\interfootnotelinepenalty=10000
+
+% Figures, tables, and color
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{etoolbox}
+
+% Explicit bibliography heading for document outline
+\patchcmd{\thebibliography}{\section*{\refname}}{}{}{}
+
+% Mathematics
+\usepackage{amsmath}
+\usepackage{amssymb}
+\DeclareMathOperator*{\median}{median}
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+% Units and quotations
+\usepackage{siunitx}
+\usepackage{csquotes}
+
+% Hyperlinks and cross-references
+\usepackage[hidelinks]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\hypersetup{
+  pdftitle={Spatial Context Transfer (task_spatial_perturbation) - OpenProblems v2 Specification},
+}
+
+\crefname{section}{Section}{Sections}
+\Crefname{section}{Section}{Sections}
+\crefname{subsection}{Section}{Sections}
+\Crefname{subsection}{Section}{Sections}
+\crefname{subsubsection}{Section}{Sections}
+\Crefname{subsubsection}{Section}{Sections}
+\crefname{figure}{Figure}{Figures}
+\Crefname{figure}{Figure}{Figures}
+\crefname{table}{Table}{Tables}
+\Crefname{table}{Table}{Tables}
+
+\title{Spatial Context Transfer (\texttt{task\_spatial\_perturbation}):\\OpenProblems v2 Benchmark Specification}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section{Overview}
+\label{sec:overview}
+
+This document specifies the exact subset of the SCOPE benchmark implemented as the OpenProblems v2 task \texttt{task\_spatial\_perturbation}. It covers Task~1 (\emph{Cell-Type--Context Generalization}) evaluated on three single-cell-resolved observational spatial transcriptomics atlases (22 unflagged in-subject queries) plus an in-vivo CRISPR bystander-neighborhood proof-of-concept dataset (\texttt{spac\_seq}, 15 queries; 37 real queries total, alongside a 2-query continuous-integration test subset) under the \emph{refill} neighborhood rule, bracketed by two control methods, ten benchmark methods (four CPU context-shift baselines, two GPU tabular foundation context-shift baselines, and four GPU spatial deep learning models), and three population-level evaluation metrics. Features of the broader SCOPE study that are not part of this OpenProblems task—namely Task~2 (direct cell-autonomous perturbation response prediction), held-out-subject splits, mock source-split queries, alternative neighborhood rules (\emph{drop} and \emph{replace}), excluded high-cost models, and supplementary metrics—are omitted here.
+
+\section{Setting \& Notation}
+\label{sec:notation}
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.08}
+  \caption{Notation used throughout \texttt{task\_spatial\_perturbation}.}
+  \label{tab:notation}
+  \begin{tabularx}{\textwidth}{@{}>{$}l<{$}X@{}}
+    \toprule
+    \textnormal{Symbol} & \textnormal{Meaning} \\
+    \midrule
+    n,\ n' & Single-cell indices. \\
+    g & Gene index ($g \in \{1,\ldots,G\}$). \\
+    m & Tissue section index ($m \in \{1,\ldots,M\}$). \\
+    m_n & Tissue section containing cell $n$. \\
+    N & Total number of QC-passing cells in the study dataset. \\
+    G & Number of modeled genes. \\
+    \mathcal{I} & Study-wide cell index set $\{1,\ldots,N\}$, with section subset $\mathcal{I}_m=\{n\in\mathcal{I}:m_n=m\}$. \\
+    \addlinespace[2pt]
+    \mathbf{X} \in \mathbb{N}_0^{N\times G} & Raw gene-expression count matrix (\texttt{layers["counts"]}). \\
+    \mathbf{Y}=\phi(\mathbf{X}) \in \mathbb{R}_{\ge 0}^{N\times G} & Median-scaled $\log(1+x)$ normalized expression matrix (\texttt{layers["normalized"]}). \\
+    \mathbf{y}_n \in \mathbb{R}_{\ge 0}^G & Normalized expression vector of cell $n$. \\
+    \ell_n = \sum_{g=1}^G x_{ng} & Observed total count of cell $n$ across modeled genes (\texttt{obs["n\_counts\_modeled\_genes"]}). \\
+    m_{\mathrm{med}} & Study-wide median total count across all retained cells (\texttt{uns["median\_total"]}). \\
+    \addlinespace[2pt]
+    \mathbf{r}_n \in \mathbb{R}^2 & Physical centroid coordinate of cell $n$ in micrometres (\texttt{obsm["spatial"]}). \\
+    \mathcal{N}_n \subseteq \mathcal{I}_{m_n}\setminus\{n\} & Spatial neighborhood of cell $n$ within its tissue section. \\
+    c_n \in \mathcal{C} & Annotated cell-type label of cell $n$ (\texttt{obs["cell\_type"]}). \\
+    d_n \in \mathcal{D}\cup\{\varnothing\} & Tissue context (domain) label of cell $n$ (\texttt{obs["context"]}; $\varnothing$ stored as \texttt{"unannotated"}). \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Consider a single-cell spatial transcriptomics dataset comprising $M$ tissue sections and $N$ cells across $G$ modeled genes. For each cell $n \in \mathcal{I}$, we observe a two-dimensional physical coordinate $\mathbf{r}_n \in \mathbb{R}^2$ (in micrometres) within section $m_n$, a raw count vector $\mathbf{x}_n \in \mathbb{N}_0^G$, a cell-type label $c_n \in \mathcal{C}$, and an anatomical or histopathological tissue context label $d_n \in \mathcal{D}\cup\{\varnothing\}$. Cells outside annotated domain polygons receive $d_n = \varnothing$ (encoded as \texttt{"unannotated"}) and remain in non-focal spatial graphs so neighborhoods along tissue domain boundaries stay intact.
+
+Normalized expression $\mathbf{Y} = \phi(\mathbf{X})$ scales each cell by the study-wide median total count $m_{\mathrm{med}}$ over the $G$ modeled genes followed by $\log(1+x)$:
+\begin{equation}
+  y_{ng}
+  = \phi(\mathbf{x}_n)_g
+  = \log\!\left(1 + \frac{x_{ng}}{\ell_n}\,m_{\mathrm{med}}\right),
+  \qquad \text{with } y_{ng}=0 \text{ if } \ell_n=0.
+  \label{eq:phi-normalization}
+\end{equation}
+Models with count likelihoods operate on $\mathbf{X}$, whereas all method outputs (\texttt{layers["prediction"]}) and evaluation metrics live in the shared representation $\phi$.
+
+\section{Task Formulation}
+\label{sec:task-formulation}
+
+\subsection{Cell-Type--Context Generalization in Observational Tissue Domains}
+\label{subsec:observational-contexts}
+
+Cell-type--context generalization asks how cells of a focal cell type $c^\star$ observed in a source tissue context $d_{\mathrm{src}}$ change their gene expression when placed into spatial microenvironments of a target context $d_{\mathrm{tgt}}$ in which $c^\star$ was withheld during model fitting (\Cref{fig:context-generalization-observational}). Letting $s_n$ represent intrinsic cell state and $\mathcal{N}_n$ represent local extrinsic context, the counterfactual query replaces a source cell's neighborhood with that of a same-section target anchor $n'$:
+\begin{equation}
+  \widehat{\mathbf{y}}_n
+  = f_\theta\!\left(s_n,\mathcal{N}_n\right),
+  \qquad
+  \text{query:}\quad
+  \mathcal{N}_n\longrightarrow\mathcal{N}_{n'}.
+  \label{eq:context-generalization-schematic}
+\end{equation}
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=\textwidth]{figures/cell_type_context_generalization_observational.pdf}
+  \caption{\textbf{Cell-type--context generalization in observational tissue domains.}
+  \textbf{A}, Tissue section partitioned into annotated anatomical or histopathological domains ($d_{\mathrm{src}}, d_{\mathrm{tgt}}$) for a query $q=(c^\star,d_{\mathrm{src}},d_{\mathrm{tgt}})$.
+  \textbf{B}, During training, focal $c^\star$ cells in $d_{\mathrm{tgt}}$ (together with unannotated $c^\star$ cells and $c^\star$ cells within \SI{200}{\micro\metre} of $d_{\mathrm{tgt}}$) are excluded from both model fitting and training graphs ($\mathcal{I}_{\mathrm{train}}=\mathcal{I}\setminus\mathcal{I}_{\mathrm{hold}}$), while non-$c^\star$ cell types in $d_{\mathrm{tgt}}$ remain available.
+  \textbf{C}, At test time, each clean source cell $n\in\mathcal{I}_{\mathrm{src}}$ receives target anchor coordinates from same-section eligible anchors $n'\in\widetilde{\mathcal{I}}_{\mathrm{tgt}}\cap\mathcal{I}_{m_n}$ with neighboring $c^\star$ cells excluded under the \emph{refill} rule, predicting $\widehat{\mathbf{y}}_n$ without observing $\mathbf{y}_{n'}$.
+  \textbf{D}, Predicted populations are compared against independently observed target cells $\mathbf{Y}_{\mathrm{tgt}}$ at the population level.}
+  \label{fig:context-generalization-observational}
+\end{figure}
+
+We instantiate the task across three observational tissue atlases (22 queries) and one pooled in-vivo spatial CRISPR screen proof of concept (15 queries), totaling 37 unflagged directed queries (\Cref{tab:openproblems-queries}):
+\begin{itemize}
+  \item \textbf{Mouse whole-brain MERFISH atlas}~\cite{zhangMolecularlyDefinedSpatially2023}: following Cellina~\cite{Cellina}, five cell types transferred from \texttt{Thalamus} to \texttt{Isocortex} and to \texttt{Fiber\_tracts} (10 queries).
+  \item \textbf{Human ovarian cancer 10x Xenium Prime 5K}~\cite{DisCell}: four stromal and immune lineages harmonized following DisCell~\cite{DisCell}, transferred from two non-tumor compartments (\texttt{Blood vessels} and \texttt{Fallopian tube}) into \texttt{Tumor} (8 queries).
+  \item \textbf{Human colorectal cancer CosMx SMI atlas}~\cite{crowellTracingColorectalMalignancy2025}: four stromal, vascular, and immune cell types transferred from reference mucosa (\texttt{REF}) into colorectal carcinoma (\texttt{CRC}) (4 queries). Note: the fifth candidate cell type (\texttt{Epithelial}) is excluded from the OpenProblems query registry because carcinoma epithelial cells are surrounded predominantly by other epithelial cells, leaving eligible non-epithelial anchors unrepresentative of the tumor bulk.
+  \item \textbf{Mouse MC38 lung metastasis SPAC-seq 10x Visium HD CRISPR screen (PoC)}~\cite{zhangUncoveringSpatiallyResolved2026}: host \texttt{Macrophage} (9 queries) and \texttt{T} (6 queries) immune bystanders transferred from \SI{50}{\micro\metre} intratumoral density-matched non-targeting \texttt{Control} neighborhoods into \SI{50}{\micro\metre} knockout \texttt{MC38\_Tumor} clone microenvironments across 13 independently reported niche-remodeling screen hits (\texttt{Ccn1}, \texttt{Cd276}, \texttt{Cdc42se1}, \texttt{Ckb}, \texttt{Clu}, \texttt{Hfe}, \texttt{Icam1}, \texttt{Ifitm3}, \texttt{Itgav}, \texttt{Rnd3}, \texttt{Tgif1}, \texttt{Unc93b1}, \texttt{Utrn}).
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.15}
+  \caption{Datasets and queries included in \texttt{task\_spatial\_perturbation} (37 full-benchmark queries plus 2 CI test queries).}
+  \label{tab:openproblems-queries}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.9cm}
+      >{\raggedright\arraybackslash}X
+      >{\raggedright\arraybackslash}p{2.2cm}
+      >{\raggedright\arraybackslash}p{2.1cm}
+      r@{}}
+    \toprule
+    Dataset ID & Focal cell types ($c^\star$) & Source ($d_{\mathrm{src}}$) & Target ($d_{\mathrm{tgt}}$) & Queries \\
+    \midrule
+    \texttt{whole\_brain\_atlas}~\cite{zhangMolecularlyDefinedSpatially2023}
+      & \texttt{GABAergic neuron}, \texttt{astrocyte}, \texttt{endothelial cell}, \texttt{glutamatergic neuron}, \texttt{oligodendrocyte}
+      & \texttt{Thalamus}
+      & \texttt{Isocortex}; \texttt{Fiber\_tracts}
+      & 10 \\
+    \texttt{ovarian\_cancer\_xenium}~\cite{DisCell}
+      & \texttt{Endothelial}, \texttt{Fibroblast}, \texttt{Macrophage}, \texttt{T/NK cell}
+      & \texttt{Blood vessels}; \texttt{Fallopian tube}
+      & \texttt{Tumor}
+      & 8 \\
+    \texttt{colorectal\_cancer\_atlas}~\cite{crowellTracingColorectalMalignancy2025}
+      & \texttt{Endothelial}, \texttt{Fibroblast}, \texttt{Myeloid}, \texttt{T\_cell}
+      & \texttt{REF}
+      & \texttt{CRC}
+      & 4 \\
+    \texttt{spac\_seq} \emph{(CRISPR PoC)}~\cite{zhangUncoveringSpatiallyResolved2026}
+      & \texttt{Macrophage}, \texttt{T}
+      & \texttt{Control}
+      & 13 Supp.~Table~3 KO clone niches
+      & 15 \\
+    \midrule
+    \texttt{whole\_brain\_atlas\_test} \emph{(CI subset)}
+      & \texttt{astrocyte}, \texttt{glutamatergic neuron}
+      & \texttt{Thalamus}
+      & \texttt{Isocortex}
+      & 2 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Leakage-Free Query Masks and Training Set}
+\label{subsec:query-masks}
+
+Each benchmark dataset instance corresponds to one query $q = (c^\star, d_{\mathrm{src}}, d_{\mathrm{tgt}})$ within one study. Let $\mathcal{I}_{d_{\mathrm{tgt}},m} = \{n' \in \mathcal{I}_m : d_{n'} = d_{\mathrm{tgt}}\}$ denote all cells annotated to the target context in section $m$, and let
+\begin{equation}
+  \delta(n, \mathcal{I}_{d_{\mathrm{tgt}}, m_n})
+  = \min_{n' \in \mathcal{I}_{d_{\mathrm{tgt}}, m_n}} \lVert \mathbf{r}_n - \mathbf{r}_{n'} \rVert_2
+\end{equation}
+be the Euclidean distance within section $m_n$ from cell $n$ to the nearest cell in $d_{\mathrm{tgt}}$ ($\infty$ if $\mathcal{I}_{d_{\mathrm{tgt}}, m_n} = \emptyset$). With spatial leakage buffer radius $r_{\mathrm{buf}} = \SI{200}{\micro\metre}$, \texttt{process\_dataset} partitions focal cells into clean source cells, target cells, and withheld cells:
+\begin{align}
+  \mathcal{I}_{\mathrm{tgt}}
+  &= \left\{n\in\mathcal{I}:
+      c_n=c^\star,\ d_n=d_{\mathrm{tgt}}
+    \right\},
+  \label{eq:target-index-set} \\
+  \mathcal{I}_{\mathrm{src}}
+  &= \left\{n\in\mathcal{I}:
+      c_n=c^\star,\ d_n=d_{\mathrm{src}},\ \delta(n,\mathcal{I}_{d_{\mathrm{tgt}}, m_n})>r_{\mathrm{buf}}
+    \right\},
+  \label{eq:source-index-set} \\
+  \mathcal{I}_{\mathrm{hold}}
+  &= \mathcal{I}_{\mathrm{tgt}}
+    \cup \left\{n\in\mathcal{I}: c_n=c^\star,\ d_n=\varnothing\right\}
+    \cup \left\{n\in\mathcal{I}: c_n=c^\star,\ \delta(n,\mathcal{I}_{d_{\mathrm{tgt}}, m_n})\le r_{\mathrm{buf}}\right\},
+  \label{eq:holdout-index-set} \\
+  \mathcal{I}_{\mathrm{train}}
+  &= \mathcal{I}\setminus\mathcal{I}_{\mathrm{hold}}.
+  \label{eq:training-index-set}
+\end{align}
+All cells in $\mathcal{I}_{\mathrm{hold}}$ are physically removed when writing \texttt{train.anndata.zarr}, ensuring no method can observe target-domain, unannotated, or boundary-adjacent $c^\star$ expression during training. In CRISPR-neighborhood datasets (\texttt{spac\_seq}), cells within $r_{\mathrm{ctx}} = \SI{50}{\micro\metre}$ of two or more carrier groups receive context \texttt{"ambiguous"} and are included in $\mathcal{I}_{\mathrm{hold}}$ alongside \texttt{"unannotated"} focal cells, whereas distant \texttt{"background"} focal cells ($> \SI{50}{\micro\metre}$ from all carriers and $> r_{\mathrm{buf}} = \SI{200}{\micro\metre}$ from $d_{\mathrm{tgt}}$) remain in $\mathcal{I}_{\mathrm{train}}$; to prevent hundreds of small non-query guide contexts from fragmenting domain-conditioned models, \texttt{process\_dataset} collapses \texttt{train.obs["context"]} per query into $\{\texttt{"Control"},\ d_{\mathrm{tgt}},\ \texttt{"other\_perturbed"},\ \texttt{"unannotated"}\}$ when \texttt{uns["collapse\_non\_query\_contexts"] = True}.
+
+\subsection{Anchor Eligibility and \texorpdfstring{\emph{Refill}}{Refill} Neighborhood Transfer}
+\label{subsec:refill-transfer}
+
+A target cell $n' \in \mathcal{I}_{\mathrm{tgt}}$ is eligible as a neighborhood anchor ($n' \in \widetilde{\mathcal{I}}_{\mathrm{tgt}}$) if at least three non-$c^\star$ neighbors remain around $\mathbf{r}_{n'}$ after removing all cells of type $c^\star$ across five section-level reference graphs: 8-nearest neighbors, 10-nearest neighbors, Gaussian-weighted 50-nearest and 200-nearest neighbors ($\sigma=\SI{100}{\micro\metre}$, weight $>0.1$), and \SI{200}{\micro\metre}-pruned Delaunay triangulation. Source cells in evaluable sections (sections containing at least $2\cdot\texttt{min\_cells\_per\_half} = 100$ clean source cells, at least $100$ target cells, and at least one eligible anchor) are retained, and for each draw $d \in \{0, 1, 2\}$ ($D=3$ draws), every retained source cell $n \in \mathcal{I}_{\mathrm{src}}$ independently samples one same-section anchor $n'_{n,d} \in \widetilde{\mathcal{I}}_{\mathrm{tgt}} \cap \mathcal{I}_{m_n}$ uniformly with replacement (using SCOPE's frozen anchor tables for the three observational studies and deterministic \texttt{SeedSequence} seeding from base seed \texttt{20261125} otherwise).
+
+OpenProblems standardizes inference on the \textbf{\emph{refill}} neighborhood rule:
+\begin{itemize}
+  \item During training, each spatial method builds its native section graph on $\mathcal{I}_{\mathrm{train}}$.
+  \item At inference, both a source cell's transferred target neighborhood around $\mathbf{r}_{n'_{n,d}}$ and (for shift-readout methods) its own source neighborhood around $\mathbf{r}_n$ are constructed on the non-$c^\star$ training cells $\{j \in \mathcal{I}_{\mathrm{train}} \cap \mathcal{I}_{m_n} : c_j \neq c^\star\}$ within each method's native distance limits:
+    \begin{enumerate}
+      \item \texttt{gauss\_k200} (Cellina): up to 200 nearest remaining cells with Gaussian weight $\exp(-\lVert\mathbf{r}_u-\mathbf{r}_v\rVert_2^2 / (2\cdot(\SI{100}{\micro\metre})^2)) > 0.1$ ($\lesssim \SI{214.6}{\micro\metre}$), row-normalized.
+      \item \texttt{delaunay200} (SpatialProp, \texttt{ridge\_expression}, \texttt{ridge\_composition}, \texttt{tabicl\_expression}, \texttt{tabicl\_composition}): Delaunay triangulation rebuilt jointly over the non-$c^\star$ section cells and unique query coordinates, retaining edges $\le \SI{200}{\micro\metre}$ between query points and non-$c^\star$ training cells.
+      \item \texttt{knn8} (Steamboat): up to 8 nearest non-$c^\star$ cells within the study-wide 99th percentile of the 8th-nearest-neighbor distance (\texttt{uns["knn8\_cap\_um"]}), row-normalized.
+      \item \texttt{voronoi40} (DisCell): clipped Voronoi tessellation (\SI{30}{\micro\metre} disc clip) rebuilt jointly over the non-$c^\star$ section cells and unique query coordinates, retaining shared-boundary edges with centroid distance $\le \SI{40}{\micro\metre}$ weighted by $\mathrm{face}_{uv}\exp(-\lVert\mathbf{r}_u-\mathbf{r}_v\rVert_2 / \SI{20}{\micro\metre})$.
+    \end{enumerate}
+\end{itemize}
+
+\subsection{OpenProblems v2 AnnData Zarr v3 File Contracts}
+\label{subsec:openproblems-contracts}
+
+The workflow \texttt{workflows/process\_datasets} reads each study's sharded Common Dataset (\texttt{*.anndata.zarr}, Zarr v3 with \texttt{ANNDATA\_AUTO\_\allowbreak SHARD\_ZARR\_V3=1}), parses \texttt{uns["queries\_json"]}, and invokes \texttt{process\_dataset} once per query to emit a dataset triple with identifier \texttt{<study\_id>\_\_\allowbreak <query\_id>} (\Cref{tab:zarr-contracts}). Stacking the $D=3$ anchor draws as rows of \texttt{test.anndata.zarr} allows every method to return standard two-dimensional AnnData layers (\texttt{layers["prediction"]}) compatible with OpenProblems' validation and QC infrastructure.
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.15}
+  \caption{AnnData Zarr v3 file contracts in \texttt{task\_spatial\_perturbation}.}
+  \label{tab:zarr-contracts}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}
+      >{\raggedright\arraybackslash}p{2.6cm}
+      >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Artifact & Dimensions & Key slots \\
+    \midrule
+    Common Dataset (\texttt{dataset.\allowbreak anndata.\allowbreak zarr})
+      & $N \times G$
+      & \texttt{layers["counts", "normalized"]}, \texttt{obsm["spatial"]}, \texttt{obs["cell\_type", "context", "section\_id", "subject\_id", "n\_counts\_\allowbreak modeled\_genes"]}, \texttt{var["pca50\_mean"]}, \texttt{varm["pca50\_\allowbreak components"]}, \texttt{uns["queries\_json", "frozen\_anchors", "median\_total", "knn8\_cap\_um"]} \\
+    Train (\texttt{train.\allowbreak anndata.\allowbreak zarr})
+      & $|\mathcal{I}_{\mathrm{train}}| \times G$
+      & Strictly $\mathcal{I}\setminus\mathcal{I}_{\mathrm{hold}}$; \texttt{layers["counts", "normalized"]}, \texttt{obsm["spatial"]}, \texttt{obs["cell\_type", "context", "section\_id", "subject\_id", "is\_source", "n\_counts\_\allowbreak modeled\_genes"]}, query metadata in \texttt{uns} \\
+    Test (\texttt{test.\allowbreak anndata.\allowbreak zarr})
+      & $(3|\mathcal{I}_{\mathrm{src}}|) \times G$
+      & Stacked rows \texttt{<source\_cell\_id>\_\_\allowbreak draw<d>} ($d\in\{0,1,2\}$); source expression in \texttt{layers["counts", "normalized"]}, target anchor coordinates in \texttt{obsm["spatial"]}, source coordinates in \texttt{obsm["spatial\_source"]} (zero target expression) \\
+    Solution (\texttt{solution.\allowbreak anndata.\allowbreak zarr})
+      & $(|\mathcal{I}_{\mathrm{src}}|+|\mathcal{I}_{\mathrm{tgt}}|) \times G$
+      & Observed clean source and target cells; \texttt{obs["population"]} $\in\{\texttt{"source"},\texttt{"target"}\}$, \texttt{layers["counts", "normalized"]}, \texttt{obsm["split\_halves"]} ($5$ repeats), \texttt{var["pca50\_mean"]}, \texttt{varm["pca50\_\allowbreak components"]} \\
+    Prediction (\texttt{prediction.\allowbreak anndata.\allowbreak zarr})
+      & $(3|\mathcal{I}_{\mathrm{src}}|) \times G$
+      & Predicted target expression in $\phi$ space stored in \texttt{layers["prediction"]}, indexed identically to \texttt{test.anndata.zarr} with \texttt{obs["source\_cell\_id", "draw"]} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Implemented Controls and Benchmark Methods}
+\label{sec:methods}
+
+\subsection{\texorpdfstring{Control Methods (\texttt{src/control\_methods/})}{Control Methods (src/control\_methods/)}}
+\label{subsec:control-methods}
+
+\begin{itemize}
+  \item \textbf{Technical duplicate (\texttt{technical\_duplicate}, positive control)}: writes a schema-valid sample of same-section target cells to \texttt{layers["prediction"]} and attaches a cryptographic SHA-256 witness over held-out \texttt{input\_solution} target counts (verifiable only by components possessing \texttt{input\_solution}, preventing regular methods from spoofing positive-control evaluation), instructing the metric components to score the disjoint observed target tile half $T_B$ directly against $T_A$ in every evaluation (\Cref{sec:evaluation}). This measures the empirical noise ceiling imposed by finite cell counts and spatial variation within $d_{\mathrm{tgt}}$~\cite{sbb}.
+  \item \textbf{No change (\texttt{no\_change}, provisional negative control)}: returns each source cell's observed normalized expression unchanged across all three draws, $\widehat{\mathbf{y}}_{n,d} = \mathbf{y}_n$, corresponding to zero context effect ($\Delta_{\mathrm{pred}}=\mathbf{0}$).
+  \emph{OpenProblems calibration note (\texttt{TODO(lower-bound-control)})}: OpenProblems scales every metric onto $[0,1]$ using a shared pool of \texttt{control\_methods}. To prevent missing control values in QC, \texttt{pearson\_delta} returns $0.0$ when $\Delta_{\mathrm{pred}}=\mathbf{0}$. Whether \texttt{no\_change} should remain the negative control in \texttt{control\_methods/} or move to \texttt{methods/} alongside a weaker permuted floor (so methods that overshoot worse than \texttt{no\_change}, such as \texttt{mean\_shift} or \texttt{spatialprop}, stay within $[0,1]$) is flagged for review with the OpenProblems team.
+\end{itemize}
+
+\subsection{\texorpdfstring{Context-Shift CPU Baselines (\texttt{src/methods/})}{Context-Shift CPU Baselines (src/methods/)}}
+\label{subsec:cpu-baselines}
+
+\begin{itemize}
+  \item \textbf{All-cell count-ratio shift (\texttt{mean\_shift})}: following Cellina~\cite{Cellina}, computes in each section $m$ the per-gene $\log_2$ ratio between the mean raw counts of training cells in $d_{\mathrm{tgt}}$ and training cells in all other annotated contexts ($d \notin \{d_{\mathrm{tgt}}, \varnothing\}$),
+  \begin{equation}
+    \delta_{m,g} = \log_2\!\left(\frac{\bar{x}_{m,d_{\mathrm{tgt}},g} + 10^{-8}}{\bar{x}_{m,\mathrm{rest},g} + 10^{-8}}\right),
+  \end{equation}
+  transforms source counts via $\tilde{x}_{ng} = \max\bigl((x_{ng}+1)\,2^{\delta_{m_n,g}} - 1,\ 0\bigr)$, and maps $\tilde{\mathbf{x}}_n$ into $\phi$ via \Cref{eq:phi-normalization}.
+  \item \textbf{Cell-type mean shift (\texttt{ct\_mean\_shift})}: within each section, computes $\bar{\phi}_{c,d_{\mathrm{tgt}}} - \bar{\phi}_{c,d_{\mathrm{src}}}$ for every non-focal cell type $c \neq c^\star$ having at least 30 training cells (\texttt{--min\_cells 30}) in both $d_{\mathrm{src}}$ and $d_{\mathrm{tgt}}$, averages these shifts with equal weight across qualifying cell types (falling back to the mean across other sections or pooled training data if a section has none), adds the shift to $\mathbf{y}_n$, and clips at zero.
+  \item \textbf{Neighborhood-expression ridge regression (\texttt{ridge\_expression})}: constructs the \SI{200}{\micro\metre} Delaunay training graph (\texttt{delaunay200}) on $\mathcal{I}_{\mathrm{train}}$, represents each focal training cell $n$ ($c_n = c^\star$, $|\mathcal{N}_n| > 0$) by the mean normalized expression of its neighbors $\boldsymbol{\mu}_n = |\mathcal{N}_n|^{-1}\sum_{j\in\mathcal{N}_n}\mathbf{y}_j$, and fits a multi-output ridge regression $f_{\theta_{c^\star}}(\boldsymbol{\mu}_n)$ on standardized features with the $L_2$ penalty selected from 15 log-spaced values in $[10^{-5}, 10^2]$ on a deterministic 90/10 train/validation split (\texttt{--seed 0}). At inference, predicts via the shift estimator
+  \begin{equation}
+    \widehat{\mathbf{y}}_{n,d}
+    = \max\!\left(\mathbf{y}_n + f_{\theta_{c^\star}}(\boldsymbol{\mu}_{n'_{n,d}}) - f_{\theta_{c^\star}}(\boldsymbol{\mu}_n),\ \mathbf{0}\right),
+    \label{eq:ridge-shift}
+  \end{equation}
+  where both $\boldsymbol{\mu}_{n'_{n,d}}$ and $\boldsymbol{\mu}_n$ are computed on refilled non-$c^\star$ \texttt{delaunay200} neighborhoods.
+  \item \textbf{Neighborhood-composition ridge regression (\texttt{ridge\_composition})}: identical to \texttt{ridge\_expression}, except each neighborhood is represented by its cell-type proportion vector $\boldsymbol{\pi}_n \in \Delta^{|\mathcal{C}|-1}$ with $\pi_{n,c} = |\{j \in \mathcal{N}_n : c_j = c\}| / |\mathcal{N}_n|$.
+\end{itemize}
+
+\subsection{\texorpdfstring{Context-Shift Tabular Foundation Baselines (\texttt{src/methods/}, GPU)}{Context-Shift Tabular Foundation Baselines (src/methods/, GPU)}}
+\label{subsec:tabicl-baselines}
+
+\begin{itemize}
+  \item \textbf{TabICLv2 neighborhood-expression regression (\texttt{tabicl\_expression})}~\cite{TabICLv2,pallaTabularFoundationModels2026}: replaces the linear mapping $f_{\theta_{c^\star}}$ of \texttt{ridge\_expression} with TabICLv2 (\texttt{tabicl==2.2.1}, BSD-3-Clause checkpoint \texttt{tabicl-regressor-v2-20260212.ckpt} baked into the container for offline inference, \texttt{kv\_cache=True}, \texttt{n\_estimators=8}, \texttt{batch\_size=4}). Up to \texttt{--max\_context 50000} training focal cells ($c_n = c^\star$, $|\mathcal{N}_n| > 0$) are sampled from the 90\% training split (\texttt{--seed 0}), both neighbor-mean $\phi$ features $\boldsymbol{\mu}_n$ and focal targets $\mathbf{y}_n$ are projected onto their leading 50 principal components (\texttt{--n\_components 50}), one \texttt{TabICLRegressor} is fitted and evaluated per target component in $8{,}192$-row test blocks, predictions are mapped back to gene space, and the shift estimator \Cref{eq:ridge-shift} is applied on refilled non-$c^\star$ \texttt{delaunay200} neighborhoods.
+  \item \textbf{TabICLv2 neighborhood-composition regression (\texttt{tabicl\_composition})}~\cite{TabICLv2,pallaTabularFoundationModels2026}: identical to \texttt{tabicl\_expression}, except the regressor inputs are the raw \texttt{delaunay200} neighbor cell-type proportion vectors $\boldsymbol{\pi}_n \in \Delta^{|\mathcal{C}|-1}$ without input PCA reduction.
+\end{itemize}
+
+\subsection{\texorpdfstring{Spatial Deep Learning Models (\texttt{src/methods/}, GPU)}{Spatial Deep Learning Models (src/methods/, GPU)}}
+\label{subsec:gpu-methods}
+
+\begin{itemize}
+  \item \textbf{Cellina (\texttt{cellina})}~\cite{Cellina}: fits Cellina v1.3.1 (commit \texttt{add4da9}, \texttt{n\_latent=64}, \texttt{n\_layers=2}, \texttt{gene\_likelihood="nb"}, \texttt{classifier\_lambda=1.0}, \texttt{discriminator\_\allowbreak lambda=1.0}, \texttt{use\_observed\_\allowbreak lib\_size=True}) on raw counts $\mathbf{X}$ of $\mathcal{I}_{\mathrm{train}}$ conditioned on \texttt{section\_id} (\texttt{batch\_key}), \texttt{cell\_type} (\texttt{labels\_key}), \texttt{context} (\texttt{domains\_key}), and row-normalized \texttt{gauss\_k200} neighbor expression $\phi$ (\texttt{spatial\_x}), using Adam (\texttt{lr=1e-3}, \texttt{max\_epochs=100}, validation early-stopping patience 10 on a 90/10 split). At inference, each source cell is encoded with its observed counts, \texttt{source\_context} domain label, and the row-normalized \texttt{gauss\_k200} mean $\phi$ of non-$c^\star$ training cells around $\mathbf{r}_{n'_{n,d}}$ to obtain predicted simplex gene proportions $\hat{\mathbf{p}}_{n,d}$ and fitted gene dispersions $\theta_g = \exp(\texttt{px\_r}_g)$. Because decoding expected normalized counts directly incurs Jensen's inequality bias and omits count noise, \texttt{cellina} draws one Negative Binomial count sample per cell and anchor draw at the source cell's observed library size $\ell_n$ (\texttt{sampled@source}),
+  \begin{equation}
+    \tilde{x}_{n,d,g} \sim \mathrm{NB}\!\left(\hat{p}_{n,d,g}\,\ell_n,\ \theta_g\right),
+  \end{equation}
+  seeded deterministically from base seed \texttt{20261128}, and transforms $\tilde{\mathbf{x}}_{n,d}$ to $\phi$ via \Cref{eq:phi-normalization}.
+  \item \textbf{Steamboat (\texttt{steamboat})}~\cite{Steamboat,vaswaniAttentionAllYou2017}: fits Steamboat v0.1.6 (commit \texttt{1d18ce7}, \texttt{n\_heads=50}, \texttt{n\_scales=2}, local ego + spatial attention without regional tokens) on normalized expression $\phi$ and per-section distance-capped \texttt{knn8} graphs of $\mathcal{I}_{\mathrm{train}}$ using masked-reconstruction MSE loss (\texttt{entry\_masking\_rate=0.1}, \texttt{feature\_masking\_rate=0.1}, Adam \texttt{lr=0.1}, \texttt{max\_epoch=10000}, early stopping \texttt{stop\_eps=1e-4}, \texttt{stop\_tol=200}). Because Steamboat's direct reconstruction mixes imperfect self-reconstruction with neighborhood effects, predictions use the \emph{shift} readout contrasting reconstructions under the refilled non-$c^\star$ anchor neighborhood and the refilled non-$c^\star$ source neighborhood:
+  \begin{equation}
+    \widehat{\mathbf{y}}_{n,d}
+    = \mathbf{y}_n + \widehat{\mathbf{y}}_{\mathrm{SB}}\!\left(\mathbf{y}_n, \mathcal{N}_{n'_{n,d}}\right) - \widehat{\mathbf{y}}_{\mathrm{SB}}\!\left(\mathbf{y}_n, \mathcal{N}_n\right).
+  \end{equation}
+  \item \textbf{SpatialProp (\texttt{spatialprop})}~\cite{SpatialProp,xuHowPowerfulAre2019}: rescales each cell's $\phi$ vector to sum to $G$ and fits SpatialProp's 2-layer Graph Isomorphism Network (commit \texttt{6a81e05}, \texttt{hidden\_channels=64}, \texttt{pool="center"}, \texttt{WeightedL1Loss(\allowbreak zero\_weight=1, \allowbreak nonzero\_weight=10, \allowbreak residual\_penalty=1e-3)}, Adam \texttt{lr=1e-3}, batch size 512, \texttt{epochs=100}) on two-hop \texttt{delaunay200} subgraphs (with $>4$ nodes and center-cell expression masked to zero) around up to 100 randomly sampled center cells per cell type and section plus their two-hop neighbors. At inference, virtual anchor nodes with zeroed center expression are attached to the non-$c^\star$ \texttt{delaunay200} training graph via refilled anchor edges to extract exact two-hop non-$c^\star$ subgraphs, and the predicted profile is rescaled back to the source cell's total $\phi$ sum $\sum_{g=1}^G y_{ng}$ (\emph{direct} readout).
+  \item \textbf{DisCell (\texttt{discell})}~\cite{DisCell}: fits DisCell v0.1.0 (commit \texttt{ae65a66}, image-free configuration, default spillover fraction $\kappa=0.1$, \texttt{d\_z=20}, \texttt{d\_w=6}, \texttt{epochs=500}, validation early-stopping patience 40) independently per tissue section on raw counts $\mathbf{X}$, \texttt{cell\_type} labels, and section-level \texttt{voronoi40} clipped-Voronoi graphs of $\mathcal{I}_{\mathrm{train}}$. At inference, each source cell keeps its fitted posterior-mean intrinsic state $\mathbf{z}_n$ and shifts its posterior-mean niche response $\mathbf{w}_n$ by the difference in expected prior responses $\mathbf{m}_\psi(\mathbf{c}_{n'_{n,d}}, c^\star) - \mathbf{m}_\psi(\mathbf{c}_n, c^\star)$ obtained from DisCell's bipartite GATv2 context encoder over non-$c^\star$ refilled \texttt{voronoi40} neighbors, mixes the decoded clean profile $\boldsymbol{\rho}$ with the row-normalized neighbor spillover influx $\bar{\boldsymbol{\rho}}$ as $(1-\kappa)\boldsymbol{\rho} + \kappa\bar{\boldsymbol{\rho}}$, transforms both mixtures to $\phi$, and applies the \emph{shift} readout $\widehat{\mathbf{y}}_{n,d} = \mathbf{y}_n + \widehat{\boldsymbol{\phi}}_{\mathrm{DC}}(\mathcal{N}_{n'_{n,d}}) - \widehat{\boldsymbol{\phi}}_{\mathrm{DC}}(\mathcal{N}_n)$.
+\end{itemize}
+
+\section{Evaluation Protocol and Metrics}
+\label{sec:evaluation}
+
+\subsection{Spatial Tile Split Halves}
+\label{subsec:split-halves}
+
+Before any model is scored, \texttt{process\_dataset} partitions $\mathcal{I}_{\mathrm{src}}$ and $\mathcal{I}_{\mathrm{tgt}}$ independently within each shared tissue section into two spatial halves of square tiles of side $L = \SI{400}{\micro\metre}$ across $R = 5$ repeats (seeded deterministically from base seed \texttt{20261127}; overridden via \texttt{uns["split\_tile\_um"]} to $L = \SI{75}{\micro\metre}$ with \texttt{min\_tiles\_per\_half} $= 2$ on \texttt{spac\_seq} because individual CRISPR tumor clone neighborhoods span \SIrange{150}{400}{\micro\metre}, noting as a proof-of-concept caveat that adjacent \SI{75}{\micro\metre} micro-tiles within the same metastatic nodule still partially share broader \SI{200}{\micro\metre} non-focal graph neighborhoods while eliminating direct cell-border transcript spillover). In each repeat, a uniform random offset in $[0,L)^2$ is added to coordinates, occupied tiles are greedily balanced in random order, and a tile split is accepted (within up to 200 attempts) if both halves have at least \texttt{min\_tiles\_per\_half} tiles (4 on observational atlases, 2 on \texttt{spac\_seq}), at least 50 cells, and cell counts differing by at most \SI{10}{\percent} of the larger half; if no tile split satisfies these bounds but the population has at least 100 cells ($\lfloor n/2 \rfloor \ge 50$), a balanced random cell split is used, whereas sections with fewer than 100 clean source cells or fewer than 100 target cells are marked unsplit and skipped. Using both orientations $(a,b)\in\{(0,1),(1,0)\}$ per repeat yields 10 evaluations per evaluable section: source half $S_1$ and target half $T_A$ define the observed shift $\Delta_{\mathrm{true}} = \bar{\phi}(T_A) - \bar{\phi}(S_1)$, predictions $\widehat{S}_2$ on the disjoint source half $S_2$ are scored against $T_A$ with predicted shift $\Delta_{\mathrm{pred}} = \bar{\phi}(\widehat{S}_2) - \bar{\phi}(S_2)$, and target half $T_B$ serves as the \texttt{technical\_duplicate} reference.
+
+\subsection{\texorpdfstring{Metrics (\texttt{src/metrics/})}{Metrics (src/metrics/)}}
+\label{subsec:metrics}
+
+All predictions and ground-truth matrices are evaluated in $\phi$ space after clipping at zero:
+\begin{enumerate}
+  \item \textbf{Energy distance (\texttt{energy\_distance}, \texttt{maximize: false})}~\cite{scperturb}: the unbiased Sz\'ekely--Rizzo energy distance
+  \begin{equation}
+    \mathrm{ED}(X, Y)
+    = \frac{2}{|X||Y|}\sum_{x\in X}\sum_{y\in Y}\lVert x-y\rVert_2
+      - \frac{1}{|X|(|X|-1)}\sum_{x\neq x'}\lVert x-x'\rVert_2
+      - \frac{1}{|Y|(|Y|-1)}\sum_{y\neq y'}\lVert y-y'\rVert_2,
+  \end{equation}
+  computed in a frozen 50-component centered, unscaled PCA of $\phi$ (\texttt{var["pca50\_mean"]}, \texttt{varm["pca50\_components"]}, fitted once per study on cells outside every query's $\mathcal{I}_{\mathrm{hold}}$). For each evaluation, $\widehat{S}_2$, $T_A$, and $T_B$ are subsampled without replacement to a common size $n_{\mathrm{sub}} = \min(2000, |S_2|, |T_A|, |T_B|)$ across 5 deterministic subsamples shared by all methods, and averaged.
+  \item \textbf{Root mean squared error (\texttt{rmse}, \texttt{maximize: false})}: the all-gene RMSE between population mean profiles,
+  \begin{equation}
+    \mathrm{RMSE}(\widehat{S}_2, T_A)
+    = \sqrt{\frac{1}{G}\left\lVert \bar{\phi}(\widehat{S}_2) - \bar{\phi}(T_A) \right\rVert_2^2}.
+  \end{equation}
+  \item \textbf{Split-control Pearson~$\Delta$ (\texttt{pearson\_delta}, \texttt{maximize: true})}: the Pearson correlation across all $G$ genes between $\Delta_{\mathrm{pred}} = \bar{\phi}(\widehat{S}_2) - \bar{\phi}(S_2)$ and $\Delta_{\mathrm{true}} = \bar{\phi}(T_A) - \bar{\phi}(S_1)$, which avoids shared-baseline sampling-noise inflation by using disjoint source halves $S_1$ and $S_2$~\cite{nicolSpuriousCorrelationInflates2026}. For each evaluation, split-half reliability is measured via the Spearman--Brown-corrected correlation $2r/(1+r)$ between $\Delta_{\mathrm{true}}$ and $\bar{\phi}(T_B) - \bar{\phi}(S_2)$; sections whose mean reliability across their 10 evaluations is below \texttt{uns["min\_reliability"]} ($0.8$ on observational atlases; $0.6$ on \texttt{spac\_seq}) are excluded from \texttt{pearson\_delta} (while retained for \texttt{energy\_distance} and \texttt{rmse}). When $\Delta_{\mathrm{pred}} = \mathbf{0}$, \texttt{pearson\_delta} returns $0.0$ (\Cref{subsec:control-methods}).
+\end{enumerate}
+
+Within each query, metric values are averaged over the 10 split-half evaluations and $D=3$ anchor draws inside each qualifying section, and then averaged with equal weight across sections.
+
+\section{Dataset Preprocessing and LaminDB Artifacts}
+\label{sec:datasets}
+
+Across all four datasets, disconnected debris patches are removed per section prior to gene selection by computing connected components of the \SI{200}{\micro\metre} Delaunay proximity graph and excluding components with fewer than $\max(1{,}000, \lceil 0.01\,N_m \rceil)$ cells (always keeping the largest component), and cells with fewer than 10 total counts across modeled genes are excluded before computing $m_{\mathrm{med}}$ and $\phi$:
+\begin{itemize}
+  \item \textbf{Mouse whole-brain MERFISH atlas (\texttt{whole\_brain\_atlas})}~\cite{zhangMolecularlyDefinedSpatially2023}: coronal sections \texttt{C57BL6J-2.036}, \texttt{C57BL6J-2.039}, and \texttt{C57BL6J-2.041} from one mouse; removes cells with \texttt{subclass\_confidence\_score} $< 0.5$, disconnected debris (10 cells), and $<10$ counts (19 cells), retaining $139{,}564$ cells across all $1{,}120$ panel genes ($m_{\mathrm{med}} = 274$). The CI test subset (\texttt{whole\_brain\_atlas\_test}) crops contiguous \texttt{Thalamus} and \texttt{Isocortex} windows from section \texttt{C57BL6J-2.039} ($3{,}400$ cells $\times$ $128$ top-variance genes, $\ge 110$ clean source and target cells for both \texttt{astrocyte} and \texttt{glutamatergic neuron}).
+  \item \textbf{Human ovarian cancer 10x Xenium Prime 5K (\texttt{ovarian\_cancer\_xenium})}~\cite{DisCell}: single FFPE stage III-B ovarian papillary serous carcinoma section (\texttt{Xenium\_Prime\_\allowbreak Ovarian\_Cancer\_\allowbreak FFPE\_XRrun}); maps 12 post-Xenium H\&E histopathological polygons (\texttt{annotation.geojson}) via the affine alignment matrix (\SI{0.2125}{\micro\metre}/px, assigning nested necrosis polygons inside \texttt{Tumor 3} to \texttt{Necrosis}), applies DisCell's broad lineage harmonization (merging stromal- and tumor-associated fibroblasts into \texttt{Fibroblast} and endothelial clusters into \texttt{Endothelial}, and mapping low-count \texttt{SOX2-OT+ Tumor Cells} to unassigned), removes unassigned cells, debris (371 cells), and $<10$-count cells ($1{,}606$ cells), and retains $363{,}435$ cells across all $5{,}101$ targeted genes ($m_{\mathrm{med}} = 212$).
+  \item \textbf{Human colorectal cancer CosMx SMI atlas (\texttt{colorectal\_cancer\_atlas})}~\cite{crowellTracingColorectalMalignancy2025}: sections \texttt{120}, \texttt{210}, \texttt{221}, \texttt{231}, \texttt{232}, and \texttt{242} across five patients (excluding section \texttt{110} due to empty patches and \texttt{222} due to absent \texttt{REF})~\cite{Cellina}; retains original study QC and pathologist \texttt{REF}/\texttt{TVA}/\texttt{CRC} annotations, merges the 16 cell types into nine broad lineages, selects $2{,}000$ genes by averaging each gene's per-section maximum nonzero detection fraction across cell types with $\ge 100$ cells (without using domain labels), and removes $<10$-count cells ($462$ cells), retaining $2{,}443{,}310$ cells $\times$ $2{,}000$ genes ($m_{\mathrm{med}} = 379$).
+  \item \textbf{Mouse MC38 lung metastasis SPAC-seq 10x Visium HD CRISPR screen (\texttt{spac\_seq}, PoC)}~\cite{zhangUncoveringSpatiallyResolved2026}: lung-metastasis slides \texttt{M001}, \texttt{M002}, and \texttt{M003} ($597{,}007$ raw image-segmented cells with corrected post-issue-\#4 Space Ranger coordinate metadata); identifies 313 operational targeting tumor clones on all single-guide cells per slide and sgRNA via DBSCAN ($\varepsilon = \SI{40}{\micro\metre}$, $\texttt{min\_samples} = 20$, $\ge 20$ cells), transfers author \SI{8}{\micro\metre}-bin cell-type labels onto segmented cells via \SI{2}{\micro\metre} sub-square physical area plurality (\texttt{barcode\_mappings.parquet}, leaving exact ties unassigned), removes disconnected patches (124 cells) and unassigned cells ($66{,}861$ cells), selects $2{,}000$ endogenous genes using the exact colorectal \texttt{max\_cell\_type\_detection} rule across \texttt{M001}--\texttt{M003}, removes $<10$-count cells (21 cells) to retain $530{,}001$ cells $\times$ $2{,}000$ genes ($m_{\mathrm{med}} = 486$), and deterministically partitions coarse \texttt{Non-immune cell}s ($424{,}303$) into \texttt{MC38\_Tumor} ($210{,}246$) versus \texttt{Lung\_Parenchyma\_Stroma} ($214{,}057$) via CRISPR guide positivity plus a coordinate-free sign-constrained 46-marker L2 logistic classifier. Exclusive bystander contexts within $r_{\mathrm{ctx}} = \SI{50}{\micro\metre}$ of \texttt{MC38\_Tumor} DBSCAN targeting clones or intratumoral density-matched single-guide \texttt{sgnon-targeting} controls (\texttt{"Control"}, $593$ seeds with \SI{50}{\micro\metre} \texttt{MC38\_Tumor} neighbor fraction $\ge P_{25}(\text{KO clones}) = 0.6296$) deterministically yield 15 queries (9 \texttt{Macrophage}, 6 \texttt{T}) among Zhang et al.\ Supplementary Table~3 niche-remodeling screen hits ($p_{\mathrm{adj}} < 0.05$) satisfying $\ge 100$ \SI{200}{\micro\metre}-buffered source cells, $\ge 100$ target cells, $\ge 10$ eligible anchors, and section split-half Spearman--Brown reliability $\ge 0.6$.
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \renewcommand{\arraystretch}{1.15}
+  \caption{Sharded AnnData Zarr v3 Common Dataset artifacts uploaded to \texttt{openproblems-bio/openproblems-staging} (LaminDB provenance runs \texttt{Kn94eVd6KkAro0qA} and \texttt{eqM7UlYWMdJD00dm}).}
+  \label{tab:lamin-artifacts}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}
+      l
+      r
+      r
+      r
+      >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Dataset ID & LaminDB UID & Cells ($N$) & Genes ($G$) & $m_{\mathrm{med}}$ & Key under \texttt{hackathon/spatial\_perturbation/} \\
+    \midrule
+    \texttt{whole\_brain\_atlas\_test} & \texttt{JXXl6AKBD6hBfyaS0000} & 3,400 & 128 & 274 & \texttt{whole\_brain\_atlas\_test.anndata.zarr} \\
+    \texttt{whole\_brain\_atlas} & \texttt{wbmorNzHvsq3yUDQ0000} & 139,564 & 1,120 & 274 & \texttt{whole\_brain\_atlas.anndata.zarr} \\
+    \texttt{ovarian\_cancer\_xenium} & \texttt{KRRiK6AmEOORuJVW0000} & 363,435 & 5,101 & 212 & \texttt{ovarian\_cancer\_xenium.anndata.zarr} \\
+    \texttt{colorectal\_cancer\_atlas} & \texttt{4KawUGShluIXdEDl0000} & 2,443,310 & 2,000 & 379 & \texttt{colorectal\_cancer\_atlas.anndata.zarr} \\
+    \texttt{spac\_seq} \emph{(CRISPR PoC)} & \texttt{OMolcBz70V1z2Yly0002} & 530,001 & 2,000 & 486 & \texttt{spac\_seq.anndata.zarr} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Data and Code Availability}
+\label{sec:availability}
+
+Upstream data sources match the public releases of the mouse whole-brain MERFISH atlas (\href{https://cellxgene.cziscience.com/collections/0cca8620-8dee-45d0-aef5-23f032a5cf09}{CELLxGENE collection 0cca8620})~\cite{zhangMolecularlyDefinedSpatially2023}, the 10x Genomics Xenium Prime 5K FFPE human ovarian cancer release (\href{https://www.10xgenomics.com/datasets/xenium-prime-ffpe-human-ovarian-cancer}{10x Genomics}, CC BY 4.0)~\cite{DisCell}, the human colorectal cancer CosMx atlas (\url{https://doi.org/10.5281/zenodo.15574384})~\cite{crowellTracingColorectalMalignancy2025}, and the SPAC-seq mouse lung-metastasis Visium HD CRISPR screen portal (\url{https://spac.pku-genomics.org/#/download}, including corrected post-issue-\#4 coordinate files)~\cite{zhangUncoveringSpatiallyResolved2026}. Preprocessed sharded AnnData Zarr v3 Common Datasets are hosted on LaminDB in \texttt{openproblems-bio/openproblems-staging} under \texttt{hackathon/spatial\_perturbation/} (\Cref{tab:lamin-artifacts}), and all Viash components, API schemas, Nextflow workflows, and conversion scripts are implemented in the \texttt{task\_spatial\_perturbation} repository.
+
+\section{References}
+\label{sec:references}
+
+\bibliographystyle{ieeetr}
+\bibliography{references}
+
+\end{document}
