@@ -93,7 +93,7 @@ STUDY_SPECS = {
         "dataset_name": "Human Ovarian Cancer FFPE 10x Xenium Prime 5K",
         "dataset_organism": "homo_sapiens",
         "dataset_url": "https://www.10xgenomics.com/datasets/xenium-prime-ffpe-human-ovarian-cancer",
-        "dataset_reference": ["10.1101/2025.05.09.653206"],
+        "dataset_reference": ["10.64898/2026.11.04.764463"],
         "dataset_summary": (
             "10x Xenium Prime 5K single-cell spatial transcriptomics of human FFPE ovarian carcinoma "
             "(363,435 cells x 5,101 genes) for non-tumor stromal/vascular-to-tumor spatial context "
@@ -109,7 +109,7 @@ STUDY_SPECS = {
         "lamin_description": (
             "10x Xenium Prime 5K human FFPE ovarian cancer (363,435 cells x 5,101 genes); "
             "spatial context transfer from Blood vessels and Fallopian tube into Tumor across 4 cell types; "
-            "source: 10x Genomics CC-BY-4.0 / DisCell (DOI: 10.1101/2025.05.09.653206), preprocessed in SCOPE."
+            "source: 10x Genomics CC-BY-4.0 / DisCell (DOI: 10.64898/2026.11.04.764463), preprocessed in SCOPE."
         ),
         "queries": [
             (ct, src, tgt)
@@ -122,7 +122,7 @@ STUDY_SPECS = {
         "dataset_name": "Human Colorectal Cancer CosMx SMI Atlas (6 Sections)",
         "dataset_organism": "homo_sapiens",
         "dataset_url": "https://doi.org/10.5281/zenodo.15574384",
-        "dataset_reference": ["10.1101/2025.06.03.657566"],
+        "dataset_reference": ["10.1101/2025.06.23.660674"],
         "dataset_summary": (
             "NanoString CosMx SMI single-cell spatial transcriptomics across six human colorectal "
             "sections from five patients (2,443,310 cells x 2,000 genes) for reference-mucosa-to-carcinoma "
